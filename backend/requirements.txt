@@ -1,0 +1,43 @@
+# ==============================================================================
+# AI SMART LOCAL AGENT — Python dependencies
+# Minimum supported runtime: Python 3.11 (validated on CPython 3.11.18).
+# Install: pip install -r requirements.txt -c constraints-python3.11.txt
+# This default set is the core runtime only. The optional sentence-transformers
+# semantic-similarity stack lives in requirements-ai.txt and is NOT installed by
+# the default Docker image.
+# Python 3.9 is EOL and unsupported for deployment. Its legacy constraint file
+# contains known vulnerabilities that have no fix available on 3.9.
+# ==============================================================================
+
+# --- Core runtime (always required) ---
+fastapi>=0.165.0
+uvicorn[standard]>=0.55.0
+pydantic>=2.14.4
+python-dotenv>=1.2.4
+python-multipart>=0.0.34
+sqlalchemy>=2.1.9
+aiosqlite>=0.22.1
+greenlet>=3.5.6
+motor>=3.7.1
+pyjwt>=2.15.1
+bcrypt>=5.0.0
+google-genai>=3.6.1
+boto3>=1.44.14
+
+# --- Optional production backends (install only when used) ---
+# asyncpg: managed PostgreSQL SQL store (SQL_DATABASE_URL=postgresql+asyncpg://...)
+asyncpg>=0.32.0
+# redis: shared rate limits across workers/instances (RATE_LIMIT_BACKEND=redis)
+redis>=8.2.0
+# sentence-transformers: NOT a default dependency. It transitively installs the
+# PyTorch/Transformers/CUDA stack, which does not fit a 512 MB Render Free
+# instance. The app falls back to deterministic token overlap when it is absent
+# (backend/app/modules/ai/local_nlp.py). To enable semantic similarity, install
+# the documented optional file instead:
+#   pip install -r requirements-ai.txt -c constraints-python3.11.txt
+
+# --- Development / test only ---
+# pydantic-settings is declared for compatibility but is not used by the app.
+pydantic-settings>=2.16.3
+# httpx is the HTTP client used by the test and audit scripts, not by the app.
+httpx>=0.29.0

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Report a civic issue in Bhopal with photos, location, and AI-assisted classification." />
+  <title>Report Issue — AI SMART LOCAL AGENT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="../styles/tokens.css" />
+  <link rel="stylesheet" href="../styles/base.css" />
+  <link rel="stylesheet" href="../styles/forms.css" />
+</head>
+<body class="form-page">
+  <div class="bg-grid-overlay" aria-hidden="true"></div>
+  <a class="skip-link" href="#report-main" data-i18n="skip_link">Skip to main content</a>
+
+  <header class="navbar navbar--scrolled" id="site-navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="../index.html" aria-label="AI SMART LOCAL AGENT Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" fill="#60a5fa" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">AI SMART LOCAL AGENT</span>
+          <span class="brand-sub" data-i18n="brand_sub">Civic Intelligence</span>
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a class="nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+          <li><a class="nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+          <li><a class="nav-link nav-link--active" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+          <li><a class="nav-link" href="../index.html#about" data-i18n="nav_about">About</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+        </div>
+        <div class="auth-nav-slot"></div>
+      </div>
+
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+    <ul class="mobile-nav-list">
+      <li><a class="mobile-nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+      <li><a class="mobile-nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+      <li><a class="mobile-nav-link" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+      <li><a class="mobile-nav-link" href="../index.html#about" data-i18n="nav_about">About</a></li>
+    </ul>
+    <div class="mobile-drawer-footer">
+      <div class="lang-toggle" role="group" aria-label="Mobile language switcher">
+        <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+      </div>
+      <div class="auth-nav-slot"></div>
+    </div>
+  </div>
+
+  <main class="container report-shell" id="report-main">
+    <section class="glass-card report-hero-card" aria-labelledby="report-title">
+      <div class="report-hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="report_badge">Citizen Report</span>
+          </div>
+          <h1 class="report-title" id="report-title" data-i18n="report_title">Report an issue in seconds</h1>
+          <p class="report-subtitle" data-i18n="report_subtitle">Describe the problem, pin the location, and attach photos. Your complaint gets a unique tracking ID instantly.</p>
+        </div>
+        <div class="report-hero-meta" aria-label="Highlights">
+          <span class="meta-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>JWT</span>
+          </span>
+          <span class="meta-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>GIS</span>
+          </span>
+          <span class="meta-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 4.7L18.5 8.5l-4.7 1.8L12 15l-1.8-4.7L5.5 8.5l4.7-1.8L12 2z"/></svg>
+            <span>LocalAI</span>
+          </span>
+          <span class="meta-pill meta-pill--municipal" data-municipal-status data-state="loading" data-i18n="municipal_status_loading">Municipal link: checking…</span>
+        </div>
+      </div>
+
+      <div class="report-notice" id="guest-notice" hidden>
+        <div>
+          <strong data-i18n="report_login_required">Sign in to submit a complaint and track it in your dashboard.</strong>
+          <p data-i18n="report_guest_notice">You are browsing as a guest. Sign in to link this report to your account.</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="login.html?next=report.html" id="guest-login-btn" data-i18n="nav_login">Login</a>
+      </div>
+    </section>
+
+    <section class="glass-card report-form-card" id="report-form-wrap" aria-labelledby="report-form-heading">
+      <h2 class="visually-hidden" id="report-form-heading">Report form</h2>
+
+      <div id="report-alert" class="form-alert form-alert--error" role="alert" aria-live="polite" hidden></div>
+
+      <form id="report-form" class="report-form" novalidate>
+        <!-- Section 1: Details -->
+        <div class="form-section">
+          <div class="form-section-header">
+            <div>
+              <h3 class="form-section-title" data-i18n="report_sec_details">1 · Issue details</h3>
+              <p class="form-section-desc" data-i18n="report_ai_hint">LocalAI suggests a category and confidence from your description.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="report-title-input" data-i18n="report_field_title">Short title</label>
+            <input class="input" id="report-title-input" name="title" type="text" minlength="8" required autocomplete="off" placeholder="e.g., Large pothole near Main Road" />
+            <span class="field-hint">Min 8 characters.</span>
+          </div>
+
+          <div class="field">
+            <label for="report-desc-input" data-i18n="report_field_desc">Description</label>
+            <textarea class="textarea" id="report-desc-input" name="description" minlength="15" required placeholder="Describe what happened, where it is, and how severe it is."></textarea>
+            <div class="field-meta">
+              <span class="field-hint">Min 15 characters.</span>
+              <span class="char-counter" id="desc-counter"><span id="desc-count">0</span> <span data-i18n="report_char_count">characters</span></span>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="report-category" data-i18n="report_field_cat">Issue category</label>
+              <select class="select" id="report-category" name="category" required>
+                <option value="potholes" data-i18n="map_cat_potholes">Potholes</option>
+                <option value="garbage" data-i18n="map_cat_garbage">Garbage</option>
+                <option value="water_leakage" data-i18n="map_cat_water_leakage">Water leakage</option>
+                <option value="drainage" data-i18n="map_cat_drainage">Drainage</option>
+                <option value="broken_streetlights" data-i18n="map_cat_broken_streetlights">Broken streetlights</option>
+                <option value="other_civic" data-i18n="map_cat_other_civic">Other civic issues</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <div class="ai-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="ai-classify-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 4.7L18.5 8.5l-4.7 1.8L12 15l-1.8-4.7L5.5 8.5l4.7-1.8L12 2z"/></svg>
+                  <span data-i18n="report_btn_ai">Let LocalAI classify this</span>
+                </button>
+                <span class="ai-result" id="ai-result" hidden></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="report-address" data-i18n="report_field_address">Landmark / address</label>
+              <input class="input" id="report-address" name="address" type="text" autocomplete="street-address" placeholder="Near..." />
+            </div>
+            <div class="field">
+              <label for="report-city" data-i18n="report_field_city">City</label>
+              <input class="input" id="report-city" name="city" type="text" value="Bhopal" autocomplete="address-level2" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Location -->
+        <div class="form-section">
+          <div class="form-section-header">
+            <div>
+              <h3 class="form-section-title" data-i18n="report_sec_location">2 · Pin the location</h3>
+              <p class="form-section-desc" data-i18n="report_map_hint">Click the map to drop a pin, or use your device GPS. Default: Bhopal, Madhya Pradesh.</p>
+            </div>
+          </div>
+
+          <div class="location-grid">
+            <div class="field">
+              <label for="report-lat" data-i18n="report_field_lat">Latitude</label>
+              <input class="input" id="report-lat" name="lat" type="number" step="any" min="-90" max="90" value="23.2599" required />
+            </div>
+            <div class="field">
+              <label for="report-lng" data-i18n="report_field_lng">Longitude</label>
+              <input class="input" id="report-lng" name="lng" type="number" step="any" min="-180" max="180" value="77.4126" required />
+            </div>
+            <div class="field location-actions-wrap">
+              <label class="field-label" aria-hidden="true">&nbsp;</label>
+              <div class="location-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="gps-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+                  <span data-i18n="report_btn_use_gps">Use my GPS location</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="pick-map-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span data-i18n="report_btn_pick_map">Pick on map</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="gps-status" id="gps-status" aria-live="polite"></div>
+        </div>
+
+        <!-- Section 3: Photos -->
+        <div class="form-section">
+          <div class="form-section-header">
+            <div>
+              <h3 class="form-section-title" data-i18n="report_sec_media">3 · Photo evidence (optional)</h3>
+              <p class="form-section-desc" data-i18n="report_image_hint">JPG, PNG or WEBP · up to 5 MB each · up to 4 images</p>
+            </div>
+            <span class="section-badge" id="photo-count-badge"><span id="photo-count">0</span>/4</span>
+          </div>
+
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="report-images" name="images" accept="image/jpeg,image/png,image/webp" multiple aria-label="Add photos" />
+            <div class="upload-zone-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </div>
+            <div class="upload-zone-title" data-i18n="report_add_photos">Add photos</div>
+            <div class="upload-zone-hint" data-i18n="report_image_hint">JPG, PNG or WEBP · up to 5 MB each · up to 4 images</div>
+          </div>
+          <div class="photo-previews" id="photo-previews" aria-live="polite"></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="report-submit-btn">
+            <span data-btn-label data-i18n="report_btn_submit">Submit complaint</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="report-clear-btn" data-i18n="report_btn_clear">Clear form</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="glass-card report-success-card" id="report-success" hidden aria-labelledby="success-title">
+      <div class="success-icon" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <h2 class="success-title" id="success-title" data-i18n="report_success_title">Complaint submitted</h2>
+      <p class="success-desc" data-i18n="report_success_desc">Save this tracking ID to follow the complaint's progress.</p>
+      <div class="tracking-id-row">
+        <span class="tracking-id-label" data-i18n="report_success_id">Tracking ID</span>
+        <span class="tracking-id-value" id="success-tracking-id">—</span>
+        <button type="button" class="copy-btn" id="copy-tracking-btn" aria-label="Copy tracking ID" title="Copy tracking ID">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <div class="success-actions">
+        <a class="btn btn-primary" href="dashboard.html" data-i18n="report_success_view">View my dashboard</a>
+        <a class="btn btn-secondary" href="map.html" id="success-map-link" data-i18n="report_success_map">View on map</a>
+        <button type="button" class="btn btn-secondary" id="report-another-btn" data-i18n="nav_report">Report Issue</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Map picker modal -->
+  <div class="map-modal" id="map-modal" aria-hidden="true">
+    <div class="glass-card map-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+      <div class="map-modal-head">
+        <h3 class="map-modal-title" id="map-modal-title" data-i18n="report_btn_pick_map">Pick on map</h3>
+        <button type="button" class="map-modal-close" id="map-modal-close" aria-label="Close map picker">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="picker-map" class="picker-map" aria-label="Map picker"></div>
+      <div class="map-modal-foot">
+        <span class="map-modal-coords" id="picker-coords">23.2599, 77.4126</span>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="map-modal-cancel" data-i18n="common_cancel">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="map-modal-use" data-i18n="report_btn_pick_map">Pick on map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="../scripts/core/i18n.js" defer></script>
+  <script src="../scripts/core/config.js" defer></script>
+  <script src="../scripts/core/api.js" defer></script>
+  <script src="../scripts/municipal/status.js" defer></script>
+  <script src="../scripts/core/session.js" defer></script>
+  <script src="../scripts/components/navbar.js" defer></script>
+  <script src="../scripts/components/auth-nav.js" defer></script>
+  <script src="../scripts/complaints/report.js" defer></script>
+</body>
+</html>

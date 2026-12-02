@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Citizen Dashboard for AI SMART LOCAL AGENT — Track Bhopal civic complaints, view statistics, and manage your citizen profile." />
+  <title>Citizen Dashboard — AI SMART LOCAL AGENT</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="../styles/tokens.css" />
+  <link rel="stylesheet" href="../styles/base.css" />
+  <link rel="stylesheet" href="../styles/dashboard.css" />
+  <style>
+    /* Scoped styles for the Track-by-ID panel (dashboard.css is shared). */
+    .track-id-card { margin-top: 18px; }
+    .track-id-result {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+    .track-result-title { margin: 0 0 6px; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+    .track-result-row { margin: 3px 0; }
+    .track-result-row strong { color: var(--text-muted); font-weight: 600; }
+    .track-result-link { display: inline-block; margin-top: 10px; color: var(--accent-cyan-bright); font-weight: 600; }
+    .track-result-link:hover { text-decoration: underline; }
+    #complaints-tbody .dash-demo-badge { margin-left: 6px; font-size: 0.6rem; }
+    .modal-body img {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--glass-border);
+    }
+    @media (max-width: 600px) {
+      .track-id-card .complaints-controls { width: 100%; flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body class="dashboard-page">
+  <div class="bg-grid-overlay" aria-hidden="true"></div>
+  <a class="skip-link" href="#dashboard-main" data-i18n="skip_link">Skip to main content</a>
+
+  <!-- Shared Glass Navigation Bar -->
+  <header class="navbar navbar--scrolled" id="site-navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="../index.html" aria-label="AI SMART LOCAL AGENT Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" fill="#60a5fa" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">AI SMART LOCAL AGENT</span>
+          <span class="brand-sub" data-i18n="brand_sub">Civic Intelligence</span>
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a class="nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+          <li><a class="nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+          <li><a class="nav-link" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+          <li><a class="nav-link nav-link--active" href="dashboard.html" data-i18n="nav_dashboard">Dashboard</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+        </div>
+        <div class="auth-nav-slot nav-actions" id="dashboard-auth-slot"></div>
+      </div>
+
+      <button
+        type="button"
+        class="mobile-menu-btn"
+        id="mobile-menu-btn"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Glass Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+    <ul class="mobile-nav-list">
+      <li><a class="mobile-nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+      <li><a class="mobile-nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+      <li><a class="mobile-nav-link" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+      <li><a class="mobile-nav-link" href="dashboard.html" data-i18n="nav_dashboard">Dashboard</a></li>
+    </ul>
+    <div class="mobile-drawer-footer">
+      <div class="lang-toggle" role="group" aria-label="Mobile language switcher">
+        <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+      </div>
+      <a class="btn btn-primary btn-sm" href="report.html" data-i18n="nav_report">Report Issue</a>
+    </div>
+  </div>
+
+  <!-- Main Citizen Dashboard -->
+  <main class="container dash-main" id="dashboard-main">
+    <!-- Welcome & Quick Actions Header -->
+    <section class="glass-card dash-hero">
+      <div class="dash-hero-top">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="dash_eyebrow">Citizen Command Center</span>
+          </div>
+          <h1 class="dash-title">
+            <span data-i18n="dash_welcome_prefix">Welcome back,</span>
+            <span class="gradient-text" id="citizen-greeting-name">Aarav Sharma</span>
+          </h1>
+          <p class="dash-subtitle" data-i18n="dash_subtitle">
+            Monitor your civic reports, track municipal progress, and manage your citizen profile.
+          </p>
+        </div>
+
+        <div class="dash-hero-badges">
+          <div class="backend-status-pill" id="backend-status-pill">
+            <span class="backend-dot" aria-hidden="true"></span>
+            <span id="backend-status-text">Checking FastAPI...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live / guest data status notice -->
+      <div class="dash-demo-banner" id="dash-data-banner" role="status" aria-live="polite">
+        <span class="dash-demo-badge" id="dash-data-badge" data-i18n="dash_demo_badge">DEMO DATA</span>
+        <span id="dash-data-notice" data-i18n="dash_guest_notice">
+          You are viewing a sample dashboard. Sign in to see your own complaints.
+        </span>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="dash-quick-actions" aria-label="Quick actions">
+        <a class="btn btn-primary" href="report.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </svg>
+          <span data-i18n="dash_qa_report">Report a New Issue</span>
+        </a>
+        <a class="btn btn-secondary" href="map.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+            <line x1="9" y1="3" x2="9" y2="18" />
+            <line x1="15" y1="6" x2="15" y2="21" />
+          </svg>
+          <span data-i18n="dash_qa_map">Explore GIS Map</span>
+        </a>
+        <a class="btn btn-secondary" href="localai.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span data-i18n="dash_qa_localai">Open LocalAI Assistant</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Interactive Section Navigation Tabs -->
+    <nav class="dash-tabs" role="tablist" aria-label="Dashboard sections">
+      <button type="button" class="dash-tab is-active" role="tab" aria-selected="true" data-dash-tab="overview" data-i18n="dash_tab_overview">
+        Overview
+      </button>
+      <button type="button" class="dash-tab" role="tab" aria-selected="false" data-dash-tab="complaints" data-i18n="dash_tab_complaints">
+        My Complaints
+      </button>
+      <button type="button" class="dash-tab" role="tab" aria-selected="false" data-dash-tab="tracking" data-i18n="dash_tab_tracking">
+        Complaint Tracking
+      </button>
+      <button type="button" class="dash-tab" role="tab" aria-selected="false" data-dash-tab="profile" data-i18n="dash_tab_profile">
+        My Profile
+      </button>
+    </nav>
+
+    <!-- =====================================================================
+         1. OVERVIEW PANEL
+         ===================================================================== -->
+    <section class="dash-panel is-active" id="panel-overview" role="tabpanel">
+      <div class="stats-grid">
+        <article class="glass-card stat-card">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="dash_stat_total">Total Submitted</span>
+            <span class="stat-icon stat-icon--blue" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-total">0</div>
+        </article>
+
+        <article class="glass-card stat-card">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="dash_stat_pending">Pending</span>
+            <span class="stat-icon stat-icon--amber" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-pending">0</div>
+        </article>
+
+        <article class="glass-card stat-card">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="dash_stat_progress">In Progress</span>
+            <span class="stat-icon stat-icon--cyan" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-progress">0</div>
+        </article>
+
+        <article class="glass-card stat-card">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="dash_stat_resolved">Resolved</span>
+            <span class="stat-icon stat-icon--emerald" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-resolved">0</div>
+        </article>
+      </div>
+
+      <!-- Visual Statistics & Charts -->
+      <div class="charts-grid">
+        <article class="glass-card chart-card">
+          <div class="chart-header">
+            <div>
+              <h2 class="chart-title" data-i18n="dash_chart_cat_title">Complaints by Category</h2>
+              <p class="chart-sub" data-i18n="dash_chart_cat_sub">Distribution across demo Bhopal reports</p>
+            </div>
+            <span class="dash-demo-badge" id="chart-cat-badge" data-i18n="dash_demo_badge">DEMO DATA</span>
+          </div>
+          <div class="bar-chart" id="category-bar-chart"></div>
+        </article>
+
+        <article class="glass-card chart-card">
+          <div class="chart-header">
+            <div>
+              <h2 class="chart-title" data-i18n="dash_chart_rate_title">Resolution Progress</h2>
+              <p class="chart-sub" data-i18n="dash_chart_rate_sub">Completion ratio of sample submissions</p>
+            </div>
+            <span class="dash-demo-badge" id="chart-rate-badge" data-i18n="dash_demo_badge">DEMO DATA</span>
+          </div>
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 140 140" aria-hidden="true">
+              <circle class="donut-track" cx="70" cy="70" r="54" />
+              <circle class="donut-ring" id="donut-ring" cx="70" cy="70" r="54" />
+            </svg>
+            <div class="donut-center">
+              <div class="donut-percent" id="donut-percent">0%</div>
+              <div class="donut-label" data-i18n="dash_chart_resolved_label">Resolved</div>
+            </div>
+          </div>
+          <div class="donut-legend" id="donut-legend"></div>
+        </article>
+      </div>
+
+      <!-- Track any complaint by its tracking ID -->
+      <article class="glass-card complaints-card track-id-card">
+        <div class="complaints-toolbar">
+          <h2 class="section-heading" data-i18n="dash_track_id_label">Track by tracking ID</h2>
+          <form class="complaints-controls" id="track-id-form" autocomplete="off">
+            <input
+              type="search"
+              id="track-id-input"
+              class="dash-input"
+              data-i18n-placeholder="dash_track_placeholder"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary btn-sm" id="track-id-btn" data-i18n="dash_track_btn">
+              Track
+            </button>
+          </form>
+        </div>
+        <div class="track-id-result is-hidden" id="track-id-result" role="status" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <!-- =====================================================================
+         2. MY COMPLAINTS PANEL
+         ===================================================================== -->
+    <section class="dash-panel" id="panel-complaints" role="tabpanel" hidden>
+      <div class="glass-card complaints-card">
+        <div class="complaints-toolbar">
+          <h2 class="section-heading" data-i18n="dash_complaints_title">My Submitted Complaints</h2>
+          <div class="complaints-controls">
+            <input
+              type="search"
+              id="complaint-search"
+              class="dash-input"
+              placeholder="Search by ID, issue, or Bhopal location..."
+              data-i18n-placeholder="dash_search_placeholder"
+            />
+            <select id="complaint-cat-filter" class="dash-select" aria-label="Filter by category">
+              <option value="all" data-i18n="dash_filter_all_cats">All Categories</option>
+              <option value="potholes" data-i18n="map_cat_potholes">Potholes</option>
+              <option value="garbage" data-i18n="map_cat_garbage">Garbage</option>
+              <option value="water_leakage" data-i18n="map_cat_water_leakage">Water leakage</option>
+              <option value="drainage" data-i18n="map_cat_drainage">Drainage</option>
+              <option value="broken_streetlights" data-i18n="map_cat_broken_streetlights">Broken streetlights</option>
+              <option value="other_civic" data-i18n="map_cat_other_civic">Other civic issues</option>
+            </select>
+            <select id="complaint-status-filter" class="dash-select" aria-label="Filter by status">
+              <option value="all" data-i18n="dash_filter_all_status">All Statuses</option>
+              <option value="submitted" data-i18n="dash_status_submitted">Submitted</option>
+              <option value="verified" data-i18n="dash_status_verified">Verified</option>
+              <option value="in_progress" data-i18n="dash_status_in_progress">In Progress</option>
+              <option value="resolved" data-i18n="dash_status_resolved">Resolved</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="complaints-table">
+            <thead>
+              <tr>
+                <th data-i18n="dash_col_id">Tracking ID</th>
+                <th data-i18n="dash_col_category">Category</th>
+                <th data-i18n="dash_col_date">Date</th>
+                <th data-i18n="dash_col_location">Location</th>
+                <th data-i18n="dash_col_status">Status</th>
+                <th data-i18n="dash_col_action">Details</th>
+              </tr>
+            </thead>
+            <tbody id="complaints-tbody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state is-hidden" id="complaints-empty" data-i18n="dash_no_results">
+          No matching demonstration complaints found.
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. COMPLAINT TRACKING TIMELINE PANEL
+         ===================================================================== -->
+    <section class="dash-panel" id="panel-tracking" role="tabpanel" hidden>
+      <div class="glass-card tracking-card">
+        <div class="tracking-header">
+          <div>
+            <h2 class="section-heading" data-i18n="dash_tracking_title">Live Complaint Tracking Timeline</h2>
+            <p class="tracking-meta" id="tracking-summary"></p>
+          </div>
+          <div class="tracking-selector">
+            <label for="tracking-select" data-i18n="dash_tracking_select">Select Complaint:</label>
+            <select id="tracking-select" class="dash-select"></select>
+          </div>
+        </div>
+
+        <!-- 4-Stage Progress Bar & Timeline -->
+        <div class="timeline-progress-wrap">
+          <div class="timeline-bar-track">
+            <div class="timeline-bar-fill" id="timeline-bar-fill"></div>
+          </div>
+          <div class="timeline-steps" id="timeline-steps"></div>
+        </div>
+
+        <div class="tracking-updates">
+          <h3 class="updates-heading" data-i18n="dash_updates_title">Status Updates</h3>
+          <ul class="updates-list" id="tracking-updates-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. MY PROFILE & ACCOUNT SETTINGS PANEL
+         ===================================================================== -->
+    <section class="dash-panel" id="panel-profile" role="tabpanel" hidden>
+      <div class="profile-grid">
+        <article class="glass-card profile-card">
+          <div class="profile-header">
+            <div>
+              <h2 class="section-heading" data-i18n="dash_profile_title">My Citizen Profile</h2>
+              <p class="profile-sub" data-i18n="dash_profile_sub">
+                Changes are saved locally in your browser for this demo preview.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="edit-profile-btn" data-i18n="dash_btn_edit">
+              Edit Profile
+            </button>
+          </div>
+
+          <form class="profile-form" id="profile-form">
+            <div class="form-field">
+              <label for="profile-name" data-i18n="dash_field_name">Full Name</label>
+              <input type="text" id="profile-name" class="dash-input" disabled required />
+            </div>
+            <div class="form-field">
+              <label for="profile-email" data-i18n="dash_field_email">Email Address</label>
+              <input type="email" id="profile-email" class="dash-input" disabled required />
+            </div>
+            <div class="form-field">
+              <label for="profile-phone" data-i18n="dash_field_phone">Phone Number</label>
+              <input type="tel" id="profile-phone" class="dash-input" disabled required />
+            </div>
+            <div class="form-field">
+              <label for="profile-ward" data-i18n="dash_field_ward">City &amp; Ward</label>
+              <input type="text" id="profile-ward" class="dash-input" disabled required />
+            </div>
+
+            <div class="profile-form-actions is-hidden" id="profile-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" data-i18n="dash_btn_save">Save Changes</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="cancel-profile-btn" data-i18n="dash_btn_cancel">Cancel</button>
+            </div>
+          </form>
+          <div class="profile-toast is-hidden" id="profile-toast" role="status" aria-live="polite"></div>
+        </article>
+
+        <article class="glass-card settings-card">
+          <h2 class="section-heading" data-i18n="dash_settings_title">Account Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span data-i18n="dash_setting_email">Email status notifications</span>
+              <input type="checkbox" class="toggle-input" id="setting-email" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="setting-row">
+              <span data-i18n="dash_setting_sms">SMS resolution alerts</span>
+              <input type="checkbox" class="toggle-input" id="setting-sms" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="setting-row">
+              <span data-i18n="dash_setting_ai">LocalAI bilingual auto-assist</span>
+              <input type="checkbox" class="toggle-input" id="setting-ai" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Detailed Complaint View Modal -->
+  <div class="modal-backdrop is-hidden" id="complaint-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="dash-demo-badge" id="modal-data-badge" data-i18n="dash_demo_badge">DEMO DATA</span>
+          <h2 class="modal-title" id="modal-title">DEMO-BPL-201</h2>
+        </div>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Close details">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" id="modal-track-btn" data-i18n="dash_view_btn">Track</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="modal-dismiss-btn" data-i18n="dash_detail_close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../scripts/core/i18n.js" defer></script>
+  <script src="../scripts/core/config.js" defer></script>
+  <script src="../scripts/core/session.js" defer></script>
+  <script src="../scripts/core/api.js" defer></script>
+  <script src="../scripts/components/navbar.js" defer></script>
+  <script src="../scripts/components/auth-nav.js" defer></script>
+  <script src="../scripts/dashboard/dashboard.js" defer></script>
+</body>
+</html>

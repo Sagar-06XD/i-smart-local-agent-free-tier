@@ -1,0 +1,37 @@
+# Never let local secrets or runtime state enter the image build context.
+.git
+.gitignore
+**/.DS_Store
+**/.env
+**/.env.*
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python caches and virtual environments.
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/venv
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Local data, uploads, backups and logs.
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+**/uploads
+**/backups
+backups
+*.log
+logs
+.start_website.*
+node_modules
+dist
+build

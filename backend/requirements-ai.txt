@@ -1,0 +1,31 @@
+# ==============================================================================
+# AI SMART LOCAL AGENT — OPTIONAL semantic-similarity dependency set
+#
+# This file is NOT installed by the default Docker image. It is only needed when
+# you want sentence-transformers-powered duplicate detection. The application
+# always works without it: backend/app/modules/ai/local_nlp.py imports the
+# package inside a guarded try/except and falls back to deterministic
+# English/Hindi/romanized token overlap.
+#
+# Install (from backend/):
+#   pip install -r requirements-ai.txt -c constraints-python3.11.txt
+#
+# `sentence-transformers` transitively installs the heavy stack that is already
+# pinned in constraints-python3.11.txt: torch, transformers, tokenizers,
+# safetensors, numpy, scipy, scikit-learn, huggingface-hub, sympy, networkx,
+# filelock, fsspec, hf-xet and, on Linux, the CUDA/NVIDIA runtime wheels. Do not
+# add those transitive packages to requirements.txt; they are not used by any
+# core FastAPI, database, authentication, GIS, complaint, upload or security
+# module.
+#
+# The default Render Free image (512 MB / 0.1 CPU) must not install this file.
+# If you do need semantic similarity on a larger host, a CPU-only Torch wheel can
+# reduce image size. That is an install-time choice, not an app requirement, e.g.:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-ai.txt -c constraints-python3.11.txt
+# ==============================================================================
+
+# Install the same core runtime first so this file is self-contained.
+-r requirements.txt
+
+sentence-transformers>=6.3.0

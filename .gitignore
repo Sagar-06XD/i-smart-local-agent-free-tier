@@ -1,0 +1,66 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials.json
+service-account*.json
+.netrc
+.htpasswd
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Databases & Local Caches
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+uploads/
+ml_cache/
+.cache/
+huggingface/
+
+# Frontend / Node (if tooling added later)
+node_modules/
+dist/
+build/
+
+# Logs & runtime state
+*.log
+logs/
+.start_website.*
+
+# Backup artifacts (never version database snapshots)
+backups/
+
+# Legacy launcher copies (root start_website.command is canonical)
+start_website copy.command
+frontend/ai smart app.command
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

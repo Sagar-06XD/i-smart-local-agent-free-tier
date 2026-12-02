@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AI SMART LOCAL AGENT — Futuristic AI-powered civic issue reporting, interactive GIS mapping, and bilingual LocalAI assistance." />
+  <title>AI SMART LOCAL AGENT — Smarter Cities. Better Communities.</title>
+
+  <!-- Typography: Plus Jakarta Sans, Inter & Noto Sans Devanagari (with graceful system fallbacks) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/home.css" />
+
+  <!-- Compact homepage city explorer (scoped additions; existing styles stay untouched) -->
+  <style>
+    .hero-city-explorer {
+      max-width: 540px;
+      padding: 14px 16px;
+      margin: 0 0 20px;
+      border-color: rgba(56, 189, 248, 0.26);
+    }
+
+    .hero-city-explorer-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .hero-city-explorer-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .hero-city-explorer-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.82);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .hero-city-explorer-input::placeholder {
+      color: var(--text-subtle);
+    }
+
+    .hero-city-explorer-input:focus {
+      border-color: var(--accent-cyan-bright);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
+    }
+
+    .hero-city-explorer-btn {
+      flex-shrink: 0;
+    }
+
+    .hero-city-explorer-note {
+      margin: 8px 0 0;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      .hero-city-explorer-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid-overlay" aria-hidden="true"></div>
+  <a class="skip-link" href="#main-content" data-i18n="skip_link">Skip to main content</a>
+
+  <!-- =======================================================================
+       1. TRANSPARENT GLASS NAVIGATION BAR
+       ======================================================================= -->
+  <header class="navbar" id="site-navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="index.html" aria-label="AI SMART LOCAL AGENT Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" fill="#60a5fa" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">AI SMART LOCAL AGENT</span>
+          <span class="brand-sub" data-i18n="brand_sub">Civic Intelligence</span>
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a class="nav-link nav-link--active" href="index.html" data-i18n="nav_home">Home</a></li>
+          <li><a class="nav-link" href="pages/map.html" data-i18n="nav_map">Explore Map</a></li>
+          <li><a class="nav-link" href="pages/report.html" data-i18n="nav_report">Report Issue</a></li>
+          <li><a class="nav-link" href="#about" data-i18n="nav_about">About</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+        </div>
+        <div class="auth-nav-slot">
+          <a class="btn btn-secondary btn-sm" href="pages/login.html" data-i18n="nav_login">Login</a>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="mobile-menu-btn"
+        id="mobile-menu-btn"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Glass Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+    <ul class="mobile-nav-list">
+      <li><a class="mobile-nav-link" href="index.html" data-i18n="nav_home">Home</a></li>
+      <li><a class="mobile-nav-link" href="pages/map.html" data-i18n="nav_map">Explore Map</a></li>
+      <li><a class="mobile-nav-link" href="pages/report.html" data-i18n="nav_report">Report Issue</a></li>
+      <li><a class="mobile-nav-link" href="#about" data-i18n="nav_about">About</a></li>
+    </ul>
+    <div class="mobile-drawer-footer">
+      <div class="lang-toggle" role="group" aria-label="Mobile language switcher">
+        <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+      </div>
+      <a class="btn btn-primary btn-sm" href="pages/login.html" data-i18n="nav_login">Login</a>
+    </div>
+  </div>
+
+  <main id="main-content">
+    <!-- =====================================================================
+         2. HERO SECTION
+         ===================================================================== -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-orb hero-orb--cyan" aria-hidden="true"></div>
+      <div class="hero-orb hero-orb--violet" aria-hidden="true"></div>
+      <svg class="hero-backdrop-rings" viewBox="0 0 600 600" fill="none" aria-hidden="true">
+        <g class="hero-ring-rotate">
+          <circle cx="300" cy="300" r="260" stroke="#3b82f6" stroke-opacity="0.16" stroke-dasharray="10 14" />
+          <circle cx="300" cy="40" r="4" fill="#22d3ee" fill-opacity="0.7" />
+        </g>
+        <g class="hero-ring-rotate--reverse">
+          <circle cx="300" cy="300" r="195" stroke="#22d3ee" stroke-opacity="0.14" stroke-dasharray="4 10" />
+          <circle cx="495" cy="300" r="3.5" fill="#a78bfa" fill-opacity="0.75" />
+        </g>
+      </svg>
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="hero_eyebrow">AI-Powered Urban Intelligence</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero_title_line1">Smarter Cities.</span><br />
+            <span class="gradient-text" data-i18n="hero_title_line2">Better Communities.</span>
+          </h1>
+
+          <p class="hero-description" data-i18n="hero_desc">
+            Report potholes, broken streetlights, water leaks, and sanitation issues in seconds. Our AI categorizes your complaint, pins the exact GPS location, and tracks resolution in real time.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="pages/report.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              <span data-i18n="hero_cta_report">Report an Issue</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="pages/map.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                <line x1="9" y1="3" x2="9" y2="18" />
+                <line x1="15" y1="6" x2="15" y2="21" />
+              </svg>
+              <span data-i18n="hero_cta_map">Explore Live Map</span>
+            </a>
+          </div>
+
+          <!-- Compact City Explorer → GIS Map deep link -->
+          <form class="glass-card hero-city-explorer" id="home-city-explorer" autocomplete="off">
+            <label class="hero-city-explorer-label" for="home-city-search" data-i18n="map_search_label">Explore another city</label>
+            <div class="hero-city-explorer-row">
+              <input
+                id="home-city-search"
+                class="hero-city-explorer-input"
+                type="search"
+                placeholder="Search city (e.g. Indore, Delhi, Mumbai)"
+                data-i18n-placeholder="map_search_placeholder"
+              />
+              <button class="btn btn-primary btn-sm hero-city-explorer-btn" type="submit" data-i18n="map_search_btn">
+                Go
+              </button>
+            </div>
+            <p class="hero-city-explorer-note">Bhopal is the default demo city · भोपाल डिफ़ॉल्ट डेमो शहर है</p>
+          </form>
+
+          <!-- Small LocalAI Assistant Introduction -->
+          <div class="hero-localai-intro">
+            <div class="hero-localai-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <div class="hero-localai-copy">
+              <strong data-i18n="hero_localai_intro_prefix">Meet LocalAI —</strong>
+              <span data-i18n="hero_localai_intro_body">
+                Your bilingual English &amp; Hindi civic assistant that understands natural descriptions and checks for nearby duplicate reports automatically.
+              </span>
+              <div>
+                <a class="hero-localai-link" href="#localai">
+                  <span data-i18n="hero_localai_link">Preview LocalAI</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Futuristic Smart-City Visual -->
+        <div class="city-visual" aria-label="Interactive Smart City GIS Preview">
+          <div class="city-visual-header">
+            <span class="city-visual-title">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span data-i18n="visual_header_title">SMART CITY GIS · DEMO GRID</span>
+            </span>
+            <span class="city-visual-pill" data-i18n="visual_header_pill">Interactive Preview</span>
+          </div>
+
+          <div class="city-map-stage">
+            <!-- Custom Architectural Smart-City Grid SVG -->
+            <svg class="city-map-svg" viewBox="0 0 600 380" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="roadGlow" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.5" />
+                  <stop offset="55%" stop-color="#22d3ee" stop-opacity="0.7" />
+                  <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.4" />
+                </linearGradient>
+                <linearGradient id="waterCanal" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.06" />
+                  <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.06" />
+                </linearGradient>
+              </defs>
+
+              <!-- Subtle Perspective Street Grid -->
+              <g stroke="#1e293b" stroke-width="1">
+                <line x1="0" y1="65" x2="600" y2="65" />
+                <line x1="0" y1="130" x2="600" y2="130" />
+                <line x1="0" y1="195" x2="600" y2="195" />
+                <line x1="0" y1="260" x2="600" y2="260" />
+                <line x1="0" y1="325" x2="600" y2="325" />
+                <line x1="85" y1="0" x2="85" y2="380" />
+                <line x1="175" y1="0" x2="175" y2="380" />
+                <line x1="265" y1="0" x2="265" y2="380" />
+                <line x1="355" y1="0" x2="355" y2="380" />
+                <line x1="445" y1="0" x2="445" y2="380" />
+                <line x1="535" y1="0" x2="535" y2="380" />
+              </g>
+
+              <!-- Urban Zone Blocks -->
+              <g fill="#0f172a" stroke="#1e3a5f" stroke-width="1">
+                <rect x="98" y="76" width="64" height="42" rx="6" />
+                <rect x="188" y="76" width="64" height="42" rx="6" />
+                <rect x="278" y="142" width="64" height="42" rx="6" />
+                <rect x="368" y="76" width="64" height="42" rx="6" />
+                <rect x="458" y="142" width="64" height="42" rx="6" />
+                <rect x="188" y="208" width="64" height="40" rx="6" />
+                <rect x="368" y="208" width="64" height="40" rx="6" />
+              </g>
+
+              <!-- Illuminated Arterial Transit Corridors -->
+              <path d="M0 195 Q 190 185 310 130 T 600 95" stroke="url(#roadGlow)" stroke-width="2.5" stroke-linecap="round" />
+              <path class="city-corridor-flow" d="M135 0 Q 225 145 315 190 T 490 360" stroke="url(#roadGlow)" stroke-width="2" />
+              <path d="M0 285 C 170 250, 390 295, 600 225" stroke="url(#waterCanal)" stroke-width="14" stroke-linecap="round" />
+
+              <!-- Civic Hub Ring -->
+              <circle cx="312" cy="182" r="56" stroke="#22d3ee" stroke-opacity="0.2" stroke-dasharray="4 4" />
+              <circle cx="312" cy="182" r="102" stroke="#60a5fa" stroke-opacity="0.12" />
+            </svg>
+
+            <div class="city-radar-ring" aria-hidden="true"></div>
+            <div class="city-radar-ring city-radar-ring--delay" aria-hidden="true"></div>
+
+            <!-- Interactive Glowing Location Markers -->
+            <button
+              type="button"
+              class="city-marker city-marker--cyan is-active"
+              style="left: 34%; top: 38%;"
+              data-marker-id="road"
+              data-marker-label="Road"
+              aria-label="Inspect road issue sample marker"
+              aria-pressed="true"
+            >
+              <span class="city-marker-dot"></span>
+            </button>
+
+            <button
+              type="button"
+              class="city-marker city-marker--blue"
+              style="left: 66%; top: 30%;"
+              data-marker-id="light"
+              data-marker-label="Lighting"
+              aria-label="Inspect streetlight sample marker"
+              aria-pressed="false"
+            >
+              <span class="city-marker-dot"></span>
+            </button>
+
+            <button
+              type="button"
+              class="city-marker city-marker--violet"
+              style="left: 52%; top: 53%;"
+              data-marker-id="water"
+              data-marker-label="Water"
+              aria-label="Inspect water supply sample marker"
+              aria-pressed="false"
+            >
+              <span class="city-marker-dot"></span>
+            </button>
+
+            <button
+              type="button"
+              class="city-marker city-marker--emerald"
+              style="left: 78%; top: 56%;"
+              data-marker-id="waste"
+              data-marker-label="Sanitation"
+              aria-label="Inspect sanitation sample marker"
+              aria-pressed="false"
+            >
+              <span class="city-marker-dot"></span>
+            </button>
+
+            <!-- Live Marker Telemetry Overlay -->
+            <div class="city-telemetry-card" aria-live="polite">
+              <div class="city-telemetry-meta">
+                <div class="city-telemetry-label" id="telemetry-label">GIS DEMO · ROAD INFRASTRUCTURE</div>
+                <div class="city-telemetry-title" id="telemetry-title">Deep pothole near Sector 14 Metro Gate</div>
+                <div class="city-telemetry-sub" id="telemetry-sub">NLP Confidence: 96% · Demo Ward 04</div>
+              </div>
+              <span class="city-telemetry-status" id="telemetry-status">In Review</span>
+            </div>
+          </div>
+
+          <div class="city-visual-hint">
+            <span data-i18n="visual_hint_left">Hover or click a glowing marker to inspect sample civic telemetry</span>
+            <span data-i18n="visual_hint_right">Demo coordinates</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- =====================================================================
+         3. CITY INSIGHTS (DEMONSTRATION DATA)
+         ===================================================================== -->
+    <section class="insights-section" id="insights">
+      <div class="container">
+        <div class="insights-header-row reveal">
+          <div class="section-header">
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span data-i18n="insights_eyebrow">Civic Pulse</span>
+            </div>
+            <h2 class="section-title" data-i18n="insights_title">City Insights at a Glance</h2>
+            <p class="section-subtitle" data-i18n="insights_subtitle">
+              Clear visibility into neighborhood issues and municipal resolution progress.
+            </p>
+          </div>
+          <div class="demo-badge">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span data-i18n="insights_demo_badge">Demonstration Data · Sample Preview</span>
+          </div>
+        </div>
+
+        <div class="insights-grid">
+          <article class="glass-card insight-card reveal reveal-delay-1">
+            <div class="insight-top">
+              <div class="insight-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+              </div>
+              <span class="insight-tag" data-i18n="insight_demo_tag">DEMO DATA</span>
+            </div>
+            <div class="insight-value" data-count-target="1248">0</div>
+            <div class="insight-label" data-i18n="insight_reported_label">Reported Issues</div>
+            <p class="insight-note" data-i18n="insight_reported_note">Sample civic submissions across demo wards</p>
+          </article>
+
+          <article class="glass-card insight-card insight-card--resolved reveal reveal-delay-2">
+            <div class="insight-top">
+              <div class="insight-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+              </div>
+              <span class="insight-tag" data-i18n="insight_demo_tag">DEMO DATA</span>
+            </div>
+            <div class="insight-value" data-count-target="1092">0</div>
+            <div class="insight-label" data-i18n="insight_resolved_label">Resolved Issues</div>
+            <p class="insight-note" data-i18n="insight_resolved_note">Sample issues marked completed in demo data</p>
+          </article>
+
+          <article class="glass-card insight-card insight-card--active reveal reveal-delay-3">
+            <div class="insight-top">
+              <div class="insight-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </div>
+              <span class="insight-tag" data-i18n="insight_demo_tag">DEMO DATA</span>
+            </div>
+            <div class="insight-value" data-count-target="156">0</div>
+            <div class="insight-label" data-i18n="insight_active_label">Active Reports</div>
+            <p class="insight-note" data-i18n="insight_active_note">Sample open cases currently under review</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- =====================================================================
+         4. CORE FEATURES SECTION
+         ===================================================================== -->
+    <section class="section" id="about">
+      <div class="container">
+        <div class="section-header section-header--center reveal">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="features_eyebrow">Platform Capabilities</span>
+          </div>
+          <h2 class="section-title" data-i18n="features_title">Built for Fast, Transparent Civic Action</h2>
+          <p class="section-subtitle" data-i18n="features_subtitle">
+            Every tool is designed so citizens can report issues in two clicks and municipalities can respond with precision.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="glass-card feature-card reveal reveal-delay-1">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 5.8h6.1l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8-4.9-3.6h6.1z" />
+              </svg>
+            </div>
+            <h3 class="feature-title" data-i18n="feat1_title">AI-Powered Complaint Reporting</h3>
+            <p class="feature-desc" data-i18n="feat1_desc">
+              Describe an issue in plain English or Hindi and attach a photo. AI automatically identifies the category, urgency, and department.
+            </p>
+            <div class="feature-pills">
+              <span class="feature-pill" data-i18n="feat1_pill1">Photo + GPS</span>
+              <span class="feature-pill" data-i18n="feat1_pill2">Auto-Categorized</span>
+            </div>
+          </article>
+
+          <article class="glass-card feature-card reveal reveal-delay-2">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+            </div>
+            <h3 class="feature-title" data-i18n="feat2_title">Interactive GIS Mapping</h3>
+            <p class="feature-desc" data-i18n="feat2_desc">
+              Visualize neighborhood complaints on an interactive OpenStreetMap &amp; Leaflet view with filterable categories and hotspot awareness.
+            </p>
+            <div class="feature-pills">
+              <span class="feature-pill" data-i18n="feat2_pill1">OpenStreetMap</span>
+              <span class="feature-pill" data-i18n="feat2_pill2">Leaflet GIS</span>
+            </div>
+          </article>
+
+          <article class="glass-card feature-card reveal reveal-delay-3">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                <path d="M11 8v6" />
+                <path d="M8 11h6" />
+              </svg>
+            </div>
+            <h3 class="feature-title" data-i18n="feat3_title">Smart Issue Detection</h3>
+            <p class="feature-desc" data-i18n="feat3_desc">
+              Semantic NLP similarity powered by Sentence Transformers detects duplicate reports nearby so teams focus on fixing root problems faster.
+            </p>
+            <div class="feature-pills">
+              <span class="feature-pill" data-i18n="feat3_pill1">NLP Engine</span>
+              <span class="feature-pill" data-i18n="feat3_pill2">Duplicate Check</span>
+            </div>
+          </article>
+
+          <article class="glass-card feature-card reveal reveal-delay-4">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </div>
+            <h3 class="feature-title" data-i18n="feat4_title">Real-Time Complaint Tracking</h3>
+            <p class="feature-desc" data-i18n="feat4_desc">
+              Follow every report from submission to inspection and resolution through a clean citizen timeline and status notifications.
+            </p>
+            <div class="feature-pills">
+              <span class="feature-pill" data-i18n="feat4_pill1">Status Timeline</span>
+              <span class="feature-pill" data-i18n="feat4_pill2">Citizen Dashboard</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- =====================================================================
+         5. LOCALAI BILINGUAL SECTION
+         ===================================================================== -->
+    <section class="section localai-section" id="localai">
+      <div class="container localai-grid">
+        <div class="reveal">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="localai_eyebrow">Bilingual Assistant</span>
+          </div>
+          <h2 class="section-title" data-i18n="localai_title">Meet LocalAI — Civic Help in English &amp; हिंदी</h2>
+          <p class="section-subtitle" data-i18n="localai_subtitle">
+            No complicated municipal forms. Chat naturally in English or Hindi—LocalAI extracts the issue type, detects similar complaints, and prepares your report.
+          </p>
+
+          <ul class="localai-points">
+            <li class="localai-point">
+              <span class="localai-check" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span data-i18n="localai_pt1">Understands conversational English and Hindi effortlessly.</span>
+            </li>
+            <li class="localai-point">
+              <span class="localai-check" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span data-i18n="localai_pt2">Auto-classifies road, water, power, and sanitation complaints.</span>
+            </li>
+            <li class="localai-point">
+              <span class="localai-check" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <span data-i18n="localai_pt3">Checks nearby similar issues and tracks existing complaint IDs.</span>
+            </li>
+          </ul>
+
+          <a class="btn btn-primary btn-lg" href="pages/localai.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <span data-i18n="localai_cta">Ask LocalAI</span>
+          </a>
+        </div>
+
+        <!-- Chatbot Preview Widget -->
+        <div class="chat-showcase-wrap reveal reveal-delay-2">
+          <div class="glass-card chat-preview" aria-label="LocalAI Bilingual Chatbot Preview">
+            <div class="chat-preview-header">
+              <div class="chat-agent-id">
+                <div class="chat-agent-avatar" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="8" width="18" height="11" rx="4" />
+                    <path d="M12 2v6" />
+                    <circle cx="9" cy="13.5" r="1" fill="currentColor" />
+                    <circle cx="15" cy="13.5" r="1" fill="currentColor" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="chat-agent-name-row">
+                    <span class="chat-agent-name">LocalAI</span>
+                    <span class="chat-live-pill">
+                      <span class="chat-live-dot" aria-hidden="true"></span>
+                      <span data-i18n="chat_live_pill">AI READY</span>
+                    </span>
+                  </div>
+                  <div class="chat-agent-status" data-i18n="chat_status">Bilingual Preview · EN / हिंदी</div>
+                </div>
+              </div>
+
+              <div class="chat-sample-tabs" role="tablist" aria-label="Chatbot language examples">
+                <button
+                  type="button"
+                  class="chat-tab-btn is-active"
+                  role="tab"
+                  aria-selected="true"
+                  data-chat-sample="en"
+                  data-i18n="chat_tab_en"
+                >
+                  English Example
+                </button>
+                <button
+                  type="button"
+                  class="chat-tab-btn"
+                  role="tab"
+                  aria-selected="false"
+                  data-chat-sample="hi"
+                  data-i18n="chat_tab_hi"
+                >
+                  हिंदी उदाहरण
+                </button>
+              </div>
+            </div>
+
+            <div class="chat-preview-body" aria-live="polite">
+              <div class="chat-bubble chat-bubble--user" id="chat-user-msg">
+                Streetlight has been flickering and off near Sector 14 Metro Gate since last night.
+              </div>
+              <div class="chat-bubble chat-bubble--ai">
+                <div id="chat-ai-msg">
+                  I've understood your report! It looks like a Street Lighting issue near Sector 14 Metro Gate. No duplicate report was found within 150m—ready to submit with your GPS pin.
+                </div>
+                <div class="chat-ai-tags" id="chat-ai-tags">
+                  <span class="chat-ai-tag">Category: Street Lighting</span>
+                  <span class="chat-ai-tag">Language: English</span>
+                  <span class="chat-ai-tag">Similarity: Unique Report</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-preview-footer">
+              <span data-i18n="chat_footer_note">Interactive preview · Bilingual NLP &amp; similarity demo</span>
+              <a class="chat-footer-launch" href="pages/localai.html" data-i18n="chat_footer_launch">Open Workspace →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- =====================================================================
+         6. FINAL CALL TO ACTION
+         ===================================================================== -->
+    <section class="section">
+      <div class="container">
+        <div class="glass-card cta-banner reveal">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="cta_eyebrow">Join the Smart Civic Movement</span>
+          </div>
+          <h2 class="cta-title gradient-text" data-i18n="cta_title">Your City. Your Voice. Your Impact.</h2>
+          <p class="cta-subtitle" data-i18n="cta_subtitle">
+            Spot an issue in your neighborhood? Report it in under a minute and help build cleaner, safer, smarter streets.
+          </p>
+          <a class="btn btn-primary btn-lg" href="pages/report.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            <span data-i18n="cta_button">Report an Issue</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating LocalAI Assistant Button -->
+  <a class="floating-localai" href="pages/localai.html" aria-label="Open LocalAI Assistant">
+    <span class="floating-localai-dot" aria-hidden="true"></span>
+    <span data-i18n="floating_localai">LocalAI</span>
+  </a>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-name">AI SMART LOCAL AGENT</div>
+        <p class="footer-meta" data-i18n="footer_tagline">
+          AI-Powered Civic Issue Reporting &amp; Smart City Platform (College Minor Project).
+        </p>
+      </div>
+      <div class="footer-links">
+        <a href="pages/map.html" data-i18n="footer_map">Explore Map</a>
+        <a href="pages/report.html" data-i18n="footer_report">Report Issue</a>
+        <a href="pages/localai.html" data-i18n="footer_localai">LocalAI Chat</a>
+        <a href="pages/login.html" data-i18n="footer_login">Login</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared FastAPI client, JWT session and auth-aware navigation (load first) -->
+  <script src="scripts/core/config.js" defer></script>
+  <script src="scripts/core/api.js" defer></script>
+  <script src="scripts/core/session.js" defer></script>
+  <script src="scripts/components/auth-nav.js" defer></script>
+  <script src="scripts/core/i18n.js" defer></script>
+  <script src="scripts/components/navbar.js" defer></script>
+  <script src="scripts/pages/home.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create an AI SMART LOCAL AGENT account to report civic issues and track complaint progress." />
+  <title>Create Account — AI SMART LOCAL AGENT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles/tokens.css" />
+  <link rel="stylesheet" href="../styles/base.css" />
+  <link rel="stylesheet" href="../styles/forms.css" />
+</head>
+<body class="form-page">
+  <div class="bg-grid-overlay" aria-hidden="true"></div>
+  <a class="skip-link" href="#register-main" data-i18n="skip_link">Skip to main content</a>
+
+  <header class="navbar navbar--scrolled" id="site-navbar">
+    <div class="container navbar-inner">
+      <a class="brand" href="../index.html" aria-label="AI SMART LOCAL AGENT Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" fill="#60a5fa" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">AI SMART LOCAL AGENT</span>
+          <span class="brand-sub" data-i18n="brand_sub">Civic Intelligence</span>
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a class="nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+          <li><a class="nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+          <li><a class="nav-link" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+          <li><a class="nav-link" href="../index.html#about" data-i18n="nav_about">About</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+        </div>
+        <div class="auth-nav-slot"></div>
+      </div>
+
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+    <ul class="mobile-nav-list">
+      <li><a class="mobile-nav-link" href="../index.html" data-i18n="nav_home">Home</a></li>
+      <li><a class="mobile-nav-link" href="map.html" data-i18n="nav_map">Explore Map</a></li>
+      <li><a class="mobile-nav-link" href="report.html" data-i18n="nav_report">Report Issue</a></li>
+      <li><a class="mobile-nav-link" href="../index.html#about" data-i18n="nav_about">About</a></li>
+    </ul>
+    <div class="mobile-drawer-footer">
+      <div class="lang-toggle" role="group" aria-label="Mobile language switcher">
+        <button type="button" class="lang-btn" data-lang-option="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang-option="hi" aria-pressed="false">हिं</button>
+      </div>
+      <div class="auth-nav-slot"></div>
+    </div>
+  </div>
+
+  <main class="container" id="register-main">
+    <div class="auth-shell">
+      <section class="glass-card auth-brand-panel" aria-labelledby="auth-brand-title">
+        <div>
+          <div class="eyebrow auth-kicker">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="auth_badge">Secure Access</span>
+          </div>
+          <h1 class="auth-brand-title" id="auth-brand-title">
+            <span data-i18n="auth_register_title">Create your account</span>
+          </h1>
+          <p class="auth-brand-copy" data-i18n="auth_register_subtitle">Join the platform to submit complaints and receive real-time civic updates.</p>
+
+          <div class="auth-role-list" aria-label="Roles">
+            <div class="auth-role-item">
+              <div class="auth-role-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+              </div>
+              <div>
+                <strong data-i18n="report_badge">Citizen Report</strong>
+                <span data-i18n="auth_role_citizen">Citizen — report issues and track progress</span>
+              </div>
+            </div>
+            <div class="auth-role-item">
+              <div class="auth-role-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div>
+                <strong data-i18n="nav_dashboard">Dashboard</strong>
+                <span data-i18n="auth_next_hint">After sign-in, you will be returned to the page you wanted.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="auth-brand-note" data-i18n="auth_password_rule">Use at least 8 characters for your password.</p>
+      </section>
+
+      <section class="glass-card auth-form-card" aria-labelledby="register-form-title">
+        <div class="auth-form-header">
+          <h2 class="auth-form-title" id="register-form-title" data-i18n="auth_btn_register">Create account</h2>
+          <p class="auth-form-subtitle" data-i18n="auth_guest_desc">You can explore the map and chat with LocalAI without signing in.</p>
+        </div>
+
+        <div id="auth-session-note" class="auth-session-note" hidden></div>
+        <div id="auth-alert" class="form-alert form-alert--error" role="alert" aria-live="polite" hidden></div>
+
+        <form id="register-form" class="form-stack" novalidate>
+          <div class="field">
+            <label for="reg-full-name" data-i18n="auth_field_name">Full name</label>
+            <input class="input" id="reg-full-name" name="full_name" type="text" autocomplete="name" required />
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="reg-email" data-i18n="auth_field_email">Email address</label>
+              <input class="input" id="reg-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" />
+            </div>
+            <div class="field">
+              <label for="reg-phone"><span data-i18n="auth_field_phone">Phone (optional)</span></label>
+              <input class="input" id="reg-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="reg-city" data-i18n="auth_field_city">City</label>
+              <input class="input" id="reg-city" name="city" type="text" autocomplete="address-level2" value="Bhopal" />
+            </div>
+            <div class="field">
+              <label for="reg-ward" data-i18n="auth_field_ward">Ward / locality (optional)</label>
+              <input class="input" id="reg-ward" name="ward" type="text" autocomplete="address-level3" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="reg-password" data-i18n="auth_field_password">Password</label>
+              <div class="input-wrap">
+                <input class="input has-toggle" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" required />
+                <button type="button" class="password-toggle" data-password-toggle="reg-password" aria-pressed="false" data-i18n="auth_show_password">Show</button>
+              </div>
+              <span class="field-hint" data-i18n="auth_password_rule">Use at least 8 characters for your password.</span>
+            </div>
+            <div class="field">
+              <label for="reg-confirm" data-i18n="auth_field_confirm">Confirm password</label>
+              <div class="input-wrap">
+                <input class="input has-toggle" id="reg-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required />
+                <button type="button" class="password-toggle" data-password-toggle="reg-confirm" aria-pressed="false" data-i18n="auth_show_password">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary auth-submit" id="register-submit">
+            <span data-btn-label data-i18n="auth_btn_register">Create account</span>
+          </button>
+        </form>
+
+        <p class="auth-switch">
+          <span data-i18n="auth_have_account">Already have an account?</span>
+          <a href="login.html" id="switch-to-login" data-i18n="auth_switch_login">Sign in</a>
+        </p>
+        <p class="auth-guest">
+          <a href="../index.html" data-i18n="auth_guest">Continue as guest</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script src="../scripts/core/i18n.js" defer></script>
+  <script src="../scripts/core/config.js" defer></script>
+  <script src="../scripts/core/api.js" defer></script>
+  <script src="../scripts/core/session.js" defer></script>
+  <script src="../scripts/components/navbar.js" defer></script>
+  <script src="../scripts/components/auth-nav.js" defer></script>
+  <script src="../scripts/auth/auth.js" defer></script>
+</body>
+</html>
