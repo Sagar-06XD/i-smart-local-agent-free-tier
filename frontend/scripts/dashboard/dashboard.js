@@ -318,7 +318,7 @@
         backendPill.classList.remove("is-offline");
         backendText.textContent = data.gemini_configured
           ? (lang === "hi" ? "FastAPI ऑनलाइन · Gemini सक्रिय" : "FastAPI Online · Gemini Active")
-          : (lang === "hi" ? "FastAPI ऑनलाइन · डेमो डेटा" : "FastAPI Online · Demo Data");
+          : (lang === "hi" ? "FastAPI ऑनलाइन · लोकल NLP फ़ॉलबैक" : "FastAPI Online · Local NLP Fallback");
       } catch (_) {
         backendPill.classList.add("is-offline");
         backendPill.classList.remove("is-online");

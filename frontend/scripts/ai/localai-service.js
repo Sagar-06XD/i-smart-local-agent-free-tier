@@ -96,8 +96,8 @@
 
     const isLocal = data && data.source === "local";
     const sourceTag = activeLang === "hi"
-      ? (isLocal ? "स्थानीय NLP" : "Gemini AI")
-      : (isLocal ? "Local NLP" : "Gemini AI");
+      ? (isLocal ? "Gemini उपलब्ध नहीं · लोकल NLP मदद कर रहा है" : "Gemini AI")
+      : (isLocal ? "Gemini unavailable · Local NLP is helping" : "Gemini AI");
     const tags = [sourceTag];
     if (data && data.category) {
       tags.push((activeLang === "hi" ? "श्रेणी: " : "Category: ") + data.category);
