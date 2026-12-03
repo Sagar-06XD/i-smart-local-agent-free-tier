@@ -92,8 +92,11 @@ def test_redis_readiness() -> None:
             "await self._client.ping()",
             "async def check_rate_limit_backend() -> bool:",
             "rate_limit_backend_check_failed",
+            "MAX_TRACKED_KEYS = 4096",
+            "MAX_REQUESTS_PER_KEY = 100",
+            "rate_limit_degraded backend=memory",
         ),
-        "rate limiter exposes a safe backend readiness check",
+        "rate limiter exposes bounded Redis fallback and readiness",
     )
     main = read("backend/app/main.py")
     contains_all(
@@ -102,6 +105,8 @@ def test_redis_readiness() -> None:
             "from app.core.ratelimit import check_rate_limit_backend, rate_limiter",
             "rate_limit_ready = await check_rate_limit_backend()",
             '"rate_limit": rate_limit_ready',
+            '"rate_limit_mode": rate_limit_mode',
+            '"degraded"',
             "status_code=200 if ready else 503",
         ),
         "readiness endpoint includes Redis-backed rate-limit health",

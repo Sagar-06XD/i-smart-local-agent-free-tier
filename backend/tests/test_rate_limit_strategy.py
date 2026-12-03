@@ -20,8 +20,10 @@ if str(BACKEND_DIR) not in sys.path:
 import app.core.middleware as middleware_module  # noqa: E402
 from app.core.config import settings, validate_production_settings  # noqa: E402
 from app.core.middleware import RateLimitMiddleware, _client_ip  # noqa: E402
+import app.core.ratelimit as ratelimit_module  # noqa: E402
 from app.core.ratelimit import (  # noqa: E402
     InMemoryRateLimiter,
+    LazyRateLimiter,
     RateLimitBackendError,
     _build_rate_limiter,
 )
@@ -71,6 +73,25 @@ def test_memory_limiter() -> None:
     results = asyncio.run(run())
     check("in-memory limiter enforces configured limit", results == (True, True, False), results)
 
+    original_capacity = ratelimit_module.MAX_TRACKED_KEYS
+    try:
+        ratelimit_module.MAX_TRACKED_KEYS = 2
+
+        async def bounded() -> tuple:
+            limiter = InMemoryRateLimiter()
+            first = await limiter.allow("client-1", 1)
+            second = await limiter.allow("client-2", 1)
+            overflow = await limiter.allow("client-3", 1)
+            return first, second, overflow, len(limiter._hits)
+
+        results = asyncio.run(bounded())
+        check(
+            "in-memory fallback has a hard key cap and rejects overflow",
+            results == (True, True, False, 2),
+            results,
+        )
+    finally:
+        ratelimit_module.MAX_TRACKED_KEYS = original_capacity
 
 def test_config_guards() -> None:
     safe = production_settings()
@@ -148,7 +169,7 @@ def test_backend_selection() -> None:
         settings.app_env = original_env
 
 
-def test_fail_closed_on_backend_error() -> None:
+def test_fallback_on_backend_error() -> None:
     class FailingLimiter:
         async def allow(self, key: str, limit: int) -> bool:
             raise RateLimitBackendError("backend unavailable")
@@ -156,9 +177,14 @@ def test_fail_closed_on_backend_error() -> None:
         async def close(self) -> None:
             return None
 
+        async def ping(self) -> bool:
+            return False
+
     async def run() -> tuple:
         original = middleware_module.rate_limiter
-        middleware_module.rate_limiter = FailingLimiter()
+        limiter = LazyRateLimiter()
+        limiter._implementation = FailingLimiter()
+        middleware_module.rate_limiter = limiter
         try:
             middleware = RateLimitMiddleware(app=lambda scope, receive, send: None)
             scope = {
@@ -180,15 +206,32 @@ def test_fail_closed_on_backend_error() -> None:
                 return Response("ok")
 
             response = await middleware.dispatch(Request(scope), call_next)
-            return response.status_code, response.body.decode(), calls["count"]
+            return (
+                response.status_code,
+                calls["count"],
+                limiter.backend_mode,
+                limiter.fallback_active,
+            )
         finally:
             middleware_module.rate_limiter = original
 
-    status, body, calls = asyncio.run(run())
+    status, calls, mode, degraded = asyncio.run(run())
     check(
-        "rate-limit backend failure fails closed with 503",
-        status == 503 and "rate_limit_unavailable" in body and calls == 0,
-        "status={} calls={}".format(status, calls),
+        "Redis failure switches to bounded memory limiting without a service error",
+        status == 200 and calls == 1 and mode == "memory_fallback" and degraded,
+        "status={} calls={} mode={}".format(status, calls, mode),
+    )
+
+    async def ping_fallback() -> tuple:
+        limiter = LazyRateLimiter()
+        limiter._implementation = FailingLimiter()
+        return await limiter.ping(), limiter.backend_mode, limiter.fallback_active
+
+    ping_ready, ping_mode, ping_degraded = asyncio.run(ping_fallback())
+    check(
+        "readiness remains available and marks Redis fallback as degraded",
+        ping_ready and ping_mode == "memory_fallback" and ping_degraded,
+        "ready={} mode={}".format(ping_ready, ping_mode),
     )
 
 
@@ -239,7 +282,7 @@ def main() -> int:
     test_memory_limiter()
     test_config_guards()
     test_backend_selection()
-    test_fail_closed_on_backend_error()
+    test_fallback_on_backend_error()
     test_proxy_ip_handling()
     test_ai_endpoint_buckets()
     passed = sum(checks)

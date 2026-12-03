@@ -51,7 +51,7 @@ Set these in the deployment environment (or a protected `.env`), never in tracke
 | `ALLOWED_HOSTS` | Comma-separated trusted host names; required in production |
 | `SQL_DATABASE_URL` | Managed PostgreSQL async URL |
 | `RATE_LIMIT_ENABLED` | `true` |
-| `RATE_LIMIT_BACKEND` | `redis` (or `auto` with `REDIS_URL` set); `memory` is rejected |
+| `RATE_LIMIT_BACKEND` | `redis` (or `auto` with `REDIS_URL` set); selecting `memory` directly is rejected |
 | `REDIS_URL` | Managed Redis/Valkey URL for shared rate limits |
 | `TRUST_PROXY_HEADERS` | Enable only behind a trusted proxy/load balancer |
 | `AUTH_RATE_LIMIT_PER_MINUTE` / `CHAT_RATE_LIMIT_PER_MINUTE` / `UPLOAD_RATE_LIMIT_PER_MINUTE` | Tune to traffic; defaults are conservative |
@@ -77,9 +77,11 @@ placeholders only.
 `backend/app/core/ratelimit.py` provides:
 
 - an atomic Redis sorted-set sliding window using a Lua script, safe for multiple workers and instances;
-- an in-process fallback for local development only;
-- fail-closed behaviour in production: if Redis is unavailable, protected endpoints return a consistent
-  `503` instead of silently dropping the limit;
+- a bounded in-process fallback (at most 4096 client/bucket keys and 100 requests per key per minute)
+  when Redis is unavailable;
+- degraded readiness reporting (`status=degraded`, `rate_limit_mode=memory_fallback`) while the
+  process enforces limits locally. The fallback is not shared across workers or instances and remains
+  active until the process restarts;
 - client keys from the direct peer address unless `TRUST_PROXY_HEADERS` is explicitly enabled.
 
 Production startup validation rejects `RATE_LIMIT_BACKEND=memory`, a missing `REDIS_URL`, or a missing

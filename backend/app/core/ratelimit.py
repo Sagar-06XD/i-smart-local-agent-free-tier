@@ -1,10 +1,11 @@
 """
 Rate-limiting backends for AI SMART LOCAL AGENT.
 
-Local development uses a dependency-free in-process sliding window. Production
-uses a Redis sorted-set sliding window so the same limit is enforced across
-workers and instances. Redis access is imported lazily so local installs remain
-fully functional without the optional package.
+Production uses a Redis sorted-set sliding window so the same limit is enforced
+across workers and instances. If Redis becomes unavailable, a bounded in-process
+sliding window preserves request limits for the lifetime of that process.
+Redis access is imported lazily so local installs remain functional without
+the optional package.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from app.core.config import settings
 logger = logging.getLogger("smartagent.ratelimit")
 
 WINDOW_SECONDS = 60.0
+MAX_TRACKED_KEYS = 4096
+MAX_REQUESTS_PER_KEY = 100
 
 
 class RateLimitBackendError(RuntimeError):
@@ -41,28 +44,30 @@ class RateLimiter(Protocol):
 
 
 class InMemoryRateLimiter:
-    """Single-process limiter for local development only."""
+    """Single-process limiter with bounded keys and request history."""
 
     def __init__(self) -> None:
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
 
+    def _prune_expired(self, now: float) -> None:
+        for key, hits in list(self._hits.items()):
+            while hits and now - hits[0] >= WINDOW_SECONDS:
+                hits.popleft()
+            if not hits:
+                self._hits.pop(key, None)
+
     async def allow(self, key: str, limit: int) -> bool:
         now = time.monotonic()
-        hits = self._hits[key]
+        hits = self._hits.get(key)
+        if hits is None:
+            if len(self._hits) >= MAX_TRACKED_KEYS:
+                self._prune_expired(now)
+            if len(self._hits) >= MAX_TRACKED_KEYS:
+                return False
+            hits = self._hits[key]
         while hits and now - hits[0] >= WINDOW_SECONDS:
             hits.popleft()
-        # Opportunistically prune idle client keys so long-running processes do
-        # not grow their hit map without bound.
-        if len(self._hits) > 2048:
-            for idle_key in list(self._hits):
-                if idle_key == key:
-                    continue
-                idle_hits = self._hits[idle_key]
-                while idle_hits and now - idle_hits[0] >= WINDOW_SECONDS:
-                    idle_hits.popleft()
-                if not idle_hits:
-                    self._hits.pop(idle_key, None)
-        if len(hits) >= limit:
+        if len(hits) >= min(limit, MAX_REQUESTS_PER_KEY):
             return False
         hits.append(now)
         return True
@@ -117,7 +122,6 @@ class RedisRateLimiter:
             # Log only the exception type: connection errors may include DSNs.
             logger.error("rate_limit_backend_error backend=redis error=%s", type(exc).__name__)
             if settings.is_production:
-                # Fail closed in production rather than silently dropping limits.
                 raise RateLimitBackendError("Shared rate-limit backend unavailable") from exc
             return True
         return int(result) == 1
@@ -170,14 +174,43 @@ class LazyRateLimiter:
 
     def __init__(self) -> None:
         self._implementation: Optional[RateLimiter] = None
+        self._fallback_active = False
 
     def _get(self) -> RateLimiter:
         if self._implementation is None:
             self._implementation = _build_rate_limiter()
         return self._implementation
 
+    @property
+    def backend_mode(self) -> str:
+        if self._fallback_active:
+            return "memory_fallback"
+        if isinstance(self._implementation, RedisRateLimiter):
+            return "redis"
+        if isinstance(self._implementation, InMemoryRateLimiter):
+            return "memory"
+        return "uninitialized"
+
+    @property
+    def fallback_active(self) -> bool:
+        return self._fallback_active
+
+    async def _activate_memory_fallback(self, reason: str) -> None:
+        if self._fallback_active:
+            return
+        previous = self._implementation
+        self._implementation = InMemoryRateLimiter()
+        self._fallback_active = True
+        logger.warning("rate_limit_degraded backend=memory reason=%s", reason)
+        if previous is not None:
+            await previous.close()
+
     async def allow(self, key: str, limit: int) -> bool:
-        return await self._get().allow(key, limit)
+        try:
+            return await self._get().allow(key, limit)
+        except RateLimitBackendError as exc:
+            await self._activate_memory_fallback(type(exc).__name__)
+            return await self._get().allow(key, limit)
 
     async def close(self) -> None:
         if self._implementation is not None:
@@ -185,13 +218,17 @@ class LazyRateLimiter:
 
     async def ping(self) -> bool:
         try:
-            return await self._get().ping()
+            implementation = self._get()
+            if await implementation.ping():
+                return True
+            await self._activate_memory_fallback("BackendUnavailable")
+            return True
         except RateLimitBackendError as exc:
-            logger.error("rate_limit_backend_ping_failed error=%s", type(exc).__name__)
-            return False
+            await self._activate_memory_fallback(type(exc).__name__)
+            return True
 
 
-rate_limiter: RateLimiter = LazyRateLimiter()
+rate_limiter = LazyRateLimiter()
 
 
 async def check_rate_limit_backend() -> bool:

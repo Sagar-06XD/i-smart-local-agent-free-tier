@@ -7,13 +7,13 @@
 
 # Free-tier public deployment manifest (corrected for review)
 
-Status: **prepared, not deployed to production.** The private deployment
-repository and the existing Render service are already provisioned. Neon,
-Upstash, Supabase Storage, and Cloudflare Pages state must be confirmed in their
-dashboards before provisioning anything new. No provider credentials are stored
-in this repository; no database migration or administrator provisioning has been
-verified here. This document is the provisioning manifest for review; it is not
-an instruction to deploy.
+Status: **existing public deployment identified; provider settings remain
+unverified.** On 2026-12-03, the supplied Cloudflare Pages frontend and Render
+health endpoint both responded with HTTP 200. The live health response reported
+`gemini_configured=false`, and readiness reported `database=true` but
+`rate_limit=false`. This manifest documents the free-tier deployment settings;
+it does not establish that Gemini or Supabase operations work. No provider
+credentials are stored in this repository.
 
 Target: public demo at **strict ₹0** using only free plans, with no payment
 method, no paid feature, and no silent paid fallback. If any provider requires a
@@ -32,9 +32,12 @@ payment method, stop and report instead of continuing.
 
 The application requires PostgreSQL in production. SQLite, local uploads, demo
 seeding, startup migrations, non-HTTPS CORS origins (including bare `*`), and
-the in-memory rate limiter are rejected by production validation. The validator
-checks only the HTTPS prefix for origins, so `https://*` still needs a manual
-exact-origin review.
+selecting the in-memory rate limiter as the configured production backend are
+rejected by production validation. If Redis becomes unavailable at runtime, a
+bounded per-process in-memory limiter takes over and readiness explicitly
+reports degraded mode; it is not shared across workers or instances. The
+validator checks only the HTTPS prefix for origins, so `https://*` still needs
+a manual exact-origin review.
 
 ## 1. Render environment audit
 
@@ -54,7 +57,7 @@ This list was checked against `backend/app/core/config.py`,
 | `SQL_DATABASE_URL` | async SQLAlchemy engine | Validator requires a normalized `postgresql+asyncpg://` URL; the Neon pooled URL is the deployment choice, not a code requirement |
 | `REDIS_URL` | shared rate limiter | Validator requires a non-empty value when `RATE_LIMIT_BACKEND` is `redis`/`auto`; it does not enforce TLS, so use Upstash `rediss://` operationally |
 | `RATE_LIMIT_ENABLED=true` | rate limiter | Production rejects `false` |
-| `RATE_LIMIT_BACKEND=redis` | rate limiter | `memory` is rejected in production |
+| `RATE_LIMIT_BACKEND=redis` | rate limiter | Selecting `memory` directly is rejected in production; Redis failures switch to the bounded fallback |
 | `SUPABASE_URL` | `Settings.supabase_url` | Real `https://` project URL; required in production |
 | `SUPABASE_SERVICE_ROLE_KEY` | Storage REST credentials | Real server-side secret; required in production. The anon key alone is rejected for uploads/deletes |
 | `SUPABASE_STORAGE_BUCKET` | `Settings.supabase_storage_bucket` | Defaults to `complaint-images`; bucket existence is an operational check |
@@ -109,8 +112,8 @@ CIDRs, never `*`, loopback-only, or a placeholder.
 | `AUTH_RATE_LIMIT_PER_MINUTE=20` | rate limiter | Auth endpoint budget |
 | `CHAT_RATE_LIMIT_PER_MINUTE=40` | rate limiter | Chat endpoint budget |
 | `UPLOAD_RATE_LIMIT_PER_MINUTE=30` | rate limiter | Upload endpoint budget |
-| `GEMINI_API_KEY=""` | AI router | Empty key keeps Gemini disabled and local NLP active |
-| `GEMINI_MODEL` | health/status display | Unused for network calls while the key is empty |
+| `GEMINI_API_KEY` | AI router | Set a valid key in Render to enable Gemini; an empty key keeps Gemini disabled and local NLP active |
+| `GEMINI_MODEL` | health/status display | `gemini-2.5-flash`; used for Gemini requests when the key is configured |
 | `SIMILARITY_THRESHOLD=0.78` | local duplicate scoring | Used by the deterministic fallback |
 | `MAX_UPLOAD_MB=5` | upload validation | Below Supabase's 50 MB Free limit |
 | `DEFAULT_CITY`, `DEFAULT_MAP_LAT`, `DEFAULT_MAP_LNG`, `DEFAULT_MAP_ZOOM` | GIS defaults | Bhopal demo defaults |
@@ -302,7 +305,7 @@ consume the other quota. At a 5 MB upload limit, roughly 1,000 full-size uncache
 image views can approach one 5 GB allowance. Keep demo images small, avoid bulk
 downloads, and monitor both quotas.
 
-## Deployment order (future, still gated)
+## Initial provisioning order (reference)
 
 The GitHub Actions database migration workflow exists at
 `.github/workflows/migrate-db.yml` and is manual-dispatch only. It must be
@@ -378,28 +381,20 @@ reviewed and explicitly approved before anyone dispatches it.
    run the verification checks. `ALLOWED_ORIGINS` cannot be finalized before the
    Pages URL exists; if Pages is recreated later, update Render and redeploy.
 
-## External actions still gated
+## Existing public service findings and remaining work
 
-The following remain **not created / not run** and require separate explicit
-approval:
-
-1. Create Neon, Upstash Redis (TLS enabled), Supabase Storage, Cloudflare Pages,
-   and Render resources.
-2. Enter real secrets and the Upstash `rediss://` URL only in provider
-   dashboards; use `REDIS_URL` in Render.
-3. Create/configure Cloudflare Pages first, bake the intended Render URL, and
-   record the exact Pages origin.
-4. Create/configure Render with that exact Pages origin in `ALLOWED_ORIGINS`,
-   plus the Neon, Upstash, and Supabase values. If Render's actual hostname
-   differs from the baked one, rebuild Pages with the actual URL.
-5. Review the existing manually dispatched GitHub Actions migration workflow
-   using the **direct** Neon URL stored as a GitHub Secret, including its
-   complete YAML, permissions, secret handling, and commands. Obtain explicit
-   approval before running it.
-6. Provision a separate presentation administrator through a separate approved
-   one-off process with a unique password stored outside Git; do not copy the
-   local demo DB or temporary admin.
-7. Run public end-to-end tests.
+- Cloudflare Pages serves the specified public frontend and is connected to
+  `Sagar-06XD/i-smart-local-agent-free-tier`.
+- The specified Render API health endpoint is publicly reachable and reports
+  PostgreSQL healthy. At the initial inspection, Redis readiness was false and
+  Gemini was not configured; the bounded rate-limit fallback change still
+  requires deployment.
+- Set a valid Upstash `REDIS_URL` and `GEMINI_API_KEY` in Render's environment.
+  Do not put either value in this repository or frontend.
+- Supabase upload credentials/bucket access require a real authenticated
+  upload test. No production data was written during the initial inspection.
+- The rate-limit change does not alter the database schema; no migration is
+  required for it.
 
 ## Verification after deployment (future)
 
@@ -416,9 +411,11 @@ Expected response shapes from `backend/app/main.py`:
   `default_city`, and `municipal_integration`.
 - `/api/health/live` returns `{"status": "ok"}` and performs no dependency
   checks.
-- `/api/health/ready` returns HTTP 200 only when both `database=true` and
-  `rate_limit=true`; otherwise it returns HTTP 503. Its body contains `status`,
-  `database`, and `rate_limit`.
+- `/api/health/ready` returns HTTP 200 when the database and configured rate
+  limiter are available. When Redis is unavailable, the bounded local fallback
+  keeps readiness HTTP 200 and reports `status=degraded`,
+  `rate_limit_mode=memory_fallback`, and `rate_limit=true`. A database outage
+  still returns HTTP 503.
 - Unprefixed aliases `/health` and `/health/ready` also exist.
 
 Then exercise registration/login, complaint submission with a photo, the
@@ -430,11 +427,9 @@ citizen denial on admin endpoints.
 
 - The original repository remains preserved locally on `main`; never push or
   force-push it.
-- The local frontend and backend are **not started or verified by this
-  document**. Start the local servers separately using the project's own
-  local-run instructions when needed. This deployment work does not start,
-  restart, or probe them.
-- The new private repository is used only for this candidate branch.
+- No local frontend/backend servers are started by this deployment guide.
+- Changes belong only to `deploy/free-tier-candidate`; the original repository
+  and its `main` branch remain untouched.
 
 ## Rollback
 

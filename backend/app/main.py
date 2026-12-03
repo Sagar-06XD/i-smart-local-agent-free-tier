@@ -209,11 +209,18 @@ async def readiness() -> JSONResponse:
         logger.warning("readiness rate-limit check failed (%s).", type(exc).__name__)
 
     ready = database_ready and rate_limit_ready
+    rate_limit_mode = rate_limiter.backend_mode
+    status = (
+        "unavailable"
+        if not ready
+        else "degraded" if rate_limiter.fallback_active else "ok"
+    )
     return JSONResponse(
         status_code=200 if ready else 503,
         content={
-            "status": "ok" if ready else "unavailable",
+            "status": status,
             "database": database_ready,
             "rate_limit": rate_limit_ready,
+            "rate_limit_mode": rate_limit_mode,
         },
     )
