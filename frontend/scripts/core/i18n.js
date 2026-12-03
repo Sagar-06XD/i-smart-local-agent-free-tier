@@ -54,9 +54,9 @@
 
       feat1_title: "AI-Powered Complaint Reporting",
       feat1_desc:
-        "Describe an issue in plain English or Hindi and attach a photo. AI automatically identifies the category, urgency, and department.",
+        "Describe a civic issue in English or Hindi and optionally attach a photo. LocalAI can suggest a category; include a location to map your report.",
       feat1_pill1: "Photo + GPS",
-      feat1_pill2: "Auto-Categorized",
+      feat1_pill2: "Category Suggestion",
 
       feat2_title: "Interactive GIS Mapping",
       feat2_desc:
@@ -66,7 +66,7 @@
 
       feat3_title: "Smart Issue Detection",
       feat3_desc:
-        "Semantic NLP similarity powered by Sentence Transformers detects duplicate reports nearby so teams focus on fixing root problems faster.",
+        "LocalAI compares nearby report wording and categories to flag possible duplicates.",
       feat3_pill1: "NLP Engine",
       feat3_pill2: "Duplicate Check",
 
@@ -452,9 +452,9 @@
 
       feat1_title: "AI-संचालित शिकायत दर्ज करना",
       feat1_desc:
-        "हिंदी या अंग्रेज़ी में समस्या लिखें और फ़ोटो जोड़ें। AI स्वतः श्रेणी, प्राथमिकता और संबंधित विभाग की पहचान कर लेता है।",
+        "नागरिक समस्या हिंदी या अंग्रेज़ी में लिखें और चाहें तो फ़ोटो जोड़ें। LocalAI श्रेणी सुझा सकता है; मैप पर दिखाने के लिए स्थान जोड़ें।",
       feat1_pill1: "फ़ोटो + GPS",
-      feat1_pill2: "स्वतः वर्गीकरण",
+      feat1_pill2: "श्रेणी सुझाव",
 
       feat2_title: "इंटरैक्टिव GIS मैपिंग",
       feat2_desc:
@@ -464,7 +464,7 @@
 
       feat3_title: "स्मार्ट समस्या पहचान",
       feat3_desc:
-        "Sentence Transformers और NLP तकनीक आस-पास की समान या डुप्लिकेट शिकायतों की पहचान करती है ताकि समाधान तेज़ी से हो।",
+        "LocalAI संभावित डुप्लिकेट पहचानने के लिए आस-पास की रिपोर्टों के शब्दों और श्रेणियों की तुलना करता है।",
       feat3_pill1: "NLP इंजन",
       feat3_pill2: "डुप्लिकेट जाँच",
 
