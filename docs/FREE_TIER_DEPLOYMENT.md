@@ -386,9 +386,11 @@ reviewed and explicitly approved before anyone dispatches it.
 - Cloudflare Pages serves the specified public frontend and is connected to
   `Sagar-06XD/i-smart-local-agent-free-tier`.
 - The specified Render API health endpoint is publicly reachable and reports
-  PostgreSQL healthy. At the initial inspection, Redis readiness was false and
-  Gemini was not configured; the bounded rate-limit fallback change still
-  requires deployment.
+  PostgreSQL healthy. At initial inspection Redis readiness was false and
+  Gemini was not configured. After deploying the bounded fallback, readiness
+  reports HTTP 200 with `database=true`, `rate_limit=true`, and
+  `rate_limit_mode=memory_fallback`; Redis itself remains unavailable and
+  Gemini remains unconfigured.
 - Set a valid Upstash `REDIS_URL` and `GEMINI_API_KEY` in Render's environment.
   Do not put either value in this repository or frontend.
 - Supabase upload credentials/bucket access require a real authenticated
