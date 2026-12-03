@@ -38,8 +38,10 @@ Minimum production-safe values:
 | `ALLOWED_HOSTS` | Explicit staging hostname(s) |
 | `TRUST_PROXY_HEADERS` | `true` only when traffic arrives through the trusted proxy |
 | `FORWARDED_ALLOW_IPS` | Proxy container/network CIDR, not loopback-only and not a placeholder; the entrypoint fails closed when this is missing |
-| `CLOUD_STORAGE_PROVIDER` | `s3`, `r2`, or `minio`; `local` is rejected by startup validation |
-| `CLOUD_STORAGE_*` | Complete bucket and injected credentials |
+| `SUPABASE_URL` | Real `https://` Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side secret; never exposed to the frontend. The anon key alone is not sufficient for uploads/deletes |
+| `SUPABASE_STORAGE_BUCKET` | `complaint-images` |
+| `SUPABASE_STORAGE_PUBLIC` | `true` for a public-read bucket, `false` for signed URLs |
 | `SEED_DEMO_DATA` | `false` |
 | `RUN_DB_MIGRATIONS_ON_STARTUP` | `false` |
 

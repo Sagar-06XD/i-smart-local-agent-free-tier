@@ -91,6 +91,10 @@ class StubSettings:
         self.trust_proxy_headers = True
         self.storage_provider = "s3"
         self.cloud_storage_enabled = True
+        self.supabase_storage_enabled = True
+        self.supabase_url = "https://project-ref.supabase.co"
+        self.supabase_service_role_key = "service-role-secret"
+        self.supabase_storage_bucket = "complaint-images"
         self.municipal_integration_enabled = False
         self.__dict__.update(overrides)
 
@@ -298,7 +302,7 @@ def test_validation_split() -> None:
         (
             "def validate_database_settings(runtime_settings: \"Settings\") -> List[str]:",
             "problems: List[str] = validate_database_settings(runtime_settings)",
-            "CLOUD_STORAGE_PROVIDER=local is not allowed in production",
+            "Supabase Storage is required in production",
         ),
         "database-only and full production validators are separated",
     )
@@ -321,7 +325,7 @@ def test_validation_split() -> None:
     placeholder_values = {"", "changeme", "replace-me", "your-gemini-api-key"}
     namespace = load_functions(
         "backend/app/core/config.py",
-        {"_is_real", "validate_database_settings", "validate_production_settings"},
+        {"_is_real", "_is_configured", "validate_database_settings", "validate_production_settings"},
         {"_PLACEHOLDER_VALUES": placeholder_values},
     )
     if not namespace:
@@ -346,16 +350,31 @@ def test_validation_split() -> None:
         any("SQL_DATABASE_URL" in problem for problem in full_validator(StubSettings(sql_database_url="sqlite+aiosqlite:///./local_agent.db"))),
     )
     check(
-        "full validator rejects local upload storage in production",
-        any("CLOUD_STORAGE_PROVIDER=local" in problem for problem in full_validator(StubSettings(storage_provider="local"))),
+        "full validator requires Supabase Storage in production",
+        any(
+            "Supabase Storage is required" in problem
+            for problem in full_validator(StubSettings(supabase_storage_enabled=False))
+        ),
     )
     check(
-        "full validator rejects unknown upload providers",
-        any("CLOUD_STORAGE_PROVIDER must be" in problem for problem in full_validator(StubSettings(storage_provider="ftp"))),
+        "full validator rejects a non-HTTPS Supabase URL",
+        any(
+            "SUPABASE_URL must be" in problem
+            for problem in full_validator(
+                StubSettings(supabase_url="http://project-ref.supabase.co")
+            )
+        ),
     )
     check(
-        "full validator still rejects missing cloud credentials",
-        any("CLOUD_STORAGE_*" in problem for problem in full_validator(StubSettings(cloud_storage_enabled=False))),
+        "full validator requires the service-role key, not just the anon key",
+        any(
+            "SUPABASE_SERVICE_ROLE_KEY" in problem
+            for problem in full_validator(StubSettings(supabase_service_role_key=""))
+        ),
+    )
+    check(
+        "full validator accepts complete Supabase Storage settings",
+        full_validator(StubSettings()) == [],
     )
     check(
         "development settings keep local storage and startup migrations",
@@ -450,12 +469,12 @@ def test_documentation_and_network() -> None:
     )
     contains_all(
         read("README.md"),
-        ("Local upload fallback is development-only", "CLOUD_STORAGE_PROVIDER=local"),
+        ("Supabase Storage", "local upload fallback is development-only"),
         "README documents development-only local upload fallback",
     )
     contains_all(
         read(".env.example"),
-        ("development only", "Production rejects CLOUD_STORAGE_PROVIDER=local"),
+        ("development only", "SUPABASE_SERVICE_ROLE_KEY"),
         "env example documents development-only local upload fallback",
     )
     contains_all(

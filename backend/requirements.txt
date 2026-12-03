@@ -39,5 +39,6 @@ redis>=8.2.0
 # --- Development / test only ---
 # pydantic-settings is declared for compatibility but is not used by the app.
 pydantic-settings>=2.16.3
-# httpx is the HTTP client used by the test and audit scripts, not by the app.
+# httpx is used by the Supabase Storage REST client at runtime and by the test
+# and audit scripts. It is small and already part of the verified image.
 httpx>=0.29.0

@@ -45,6 +45,10 @@ def production_settings(**overrides):
         "sql_database_url": "postgresql+asyncpg://app:secret@db.example.invalid/appdb",
         "storage_provider": "s3",
         "cloud_storage_enabled": True,
+        "supabase_storage_enabled": True,
+        "supabase_url": "https://project-ref.supabase.co",
+        "supabase_service_role_key": "service-role-" + ("b" * 24),
+        "supabase_storage_bucket": "complaint-images",
         "allowed_hosts": ["app.example.invalid"],
         "rate_limit_enabled": True,
         "rate_limit_backend": "redis",
@@ -83,6 +87,7 @@ def test_config_guards() -> None:
         trust_proxy_headers=False,
         storage_provider="s3",
         cloud_storage_enabled=False,
+        supabase_storage_enabled=False,
     )
     problems = validate_production_settings(unsafe)
     joined = " | ".join(problems)
@@ -94,7 +99,7 @@ def test_config_guards() -> None:
         "ALLOWED_HOSTS",
         "RATE_LIMIT_BACKEND=memory",
         "REDIS_URL",
-        "CLOUD_STORAGE_*",
+        "Supabase Storage is required",
     )
     check(
         "unsafe production config is rejected with all reasons",

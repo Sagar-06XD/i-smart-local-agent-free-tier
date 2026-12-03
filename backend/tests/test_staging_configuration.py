@@ -113,10 +113,10 @@ def test_upload_fallback_policy() -> None:
     contains_all(
         storage,
         (
-            "if settings.is_production and not settings.cloud_storage_enabled:",
+            "if settings.supabase_storage_enabled:",
             "status.HTTP_503_SERVICE_UNAVAILABLE",
-            '"Cloud storage is not configured for production uploads."',
-            '"Cloud storage upload failed; refusing local fallback in production."',
+            '"Image storage is not configured for production uploads."',
+            '"Image storage upload failed; refusing local fallback "',
         ),
         "production uploads fail closed instead of falling back to local disk",
     )
@@ -198,7 +198,7 @@ def test_staging_env_example() -> None:
         "RATE_LIMIT_BACKEND": "redis",
         "SEED_DEMO_DATA": "false",
         "RUN_DB_MIGRATIONS_ON_STARTUP": "false",
-        "CLOUD_STORAGE_PROVIDER": "s3",
+        "SUPABASE_STORAGE_BUCKET": "complaint-images",
         "TRUST_PROXY_HEADERS": "true",
     }
     wrong = {key: values.get(key) for key, expected_value in expected.items() if values.get(key) != expected_value}
@@ -211,14 +211,14 @@ def test_staging_env_example() -> None:
     allowed_placeholders = {
         "replace-with-a-strong-random-secret-key",
         "your-gemini-api-key",
-        "your-storage-access-key",
-        "your-storage-secret-key",
+        "your-supabase-anon-key",
+        "your-supabase-service-role-key",
     }
     secret_keys = (
         "JWT_SECRET_KEY",
         "GEMINI_API_KEY",
-        "CLOUD_STORAGE_ACCESS_KEY",
-        "CLOUD_STORAGE_SECRET_KEY",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
     )
     leaked = [key for key in secret_keys if values.get(key) not in allowed_placeholders]
     check("staging example contains no real credentials", not leaked, ", ".join(leaked))

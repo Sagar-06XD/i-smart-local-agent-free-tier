@@ -58,7 +58,11 @@ Set these in the deployment environment (or a protected `.env`), never in tracke
 | `ADMIN_EMAILS` | Local bootstrap only; production registration always creates citizens |
 | `SEED_DEMO_DATA` | `false` so synthetic demo rows are not added to live data |
 | `RUN_DB_MIGRATIONS_ON_STARTUP` | `false` in production; migrations run as a separate one-off step before workers |
-| `CLOUD_STORAGE_*` | Complete and real when using S3/R2/MinIO; production rejects local upload fallback. `CLOUD_STORAGE_ENDPOINT_URL` is the S3 API endpoint; `CLOUD_STORAGE_PUBLIC_BASE_URL` is the public browser URL base for returned images (required for R2/MinIO when a custom API endpoint is used). For R2 use region `auto`; the client disables botocore's unsupported full-object CRC-32 checksum. |
+| `SUPABASE_URL` | Real Supabase project URL (`https://<project-ref>.supabase.co`). Required in production. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side secret used for Storage uploads and deletes. Never expose it to the frontend. The anon key alone is not sufficient unless the bucket has unsafe public write policies. |
+| `SUPABASE_STORAGE_BUCKET` | Bucket name, default `complaint-images`. Create it once with public read when `SUPABASE_STORAGE_PUBLIC=true`. |
+| `SUPABASE_STORAGE_PUBLIC` | `true` returns stable public object URLs; `false` returns signed, expiring URLs (TTL set by `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS`). |
+| `CLOUD_STORAGE_*` | Legacy S3/R2/MinIO settings retained for development only. Production validation requires Supabase Storage and no longer requires these credentials. |
 | `MUNICIPAL_INTEGRATION_ENABLED` | `false` until written BMC authorization and an official adapter exist |
 | `MUNICIPAL_AUTHORIZATION_CONFIRMED` | `true` only in the authorized deployment; never a substitute for written approval |
 | `MUNICIPAL_ADAPTER` | Registered official adapter name; `disabled`/`mock` are rejected in production |

@@ -92,6 +92,8 @@ def _cloud_upload(content: bytes, filename: str, client_type: str = "text/html")
         )
         with patch.object(
             type(settings), "cloud_storage_enabled", new_callable=PropertyMock, return_value=True
+        ), patch.object(
+            type(settings), "supabase_storage_enabled", new_callable=PropertyMock, return_value=False
         ), patch.object(storage_service, "_save_cloud", side_effect=fake_save_cloud):
             await storage_service.save_upload(upload)
 

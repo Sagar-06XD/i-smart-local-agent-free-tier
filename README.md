@@ -13,7 +13,7 @@ A futuristic, bilingual civic-technology platform for reporting, mapping and tra
 - **Citizen dashboard** — live complaint stats, charts, searchable history, status timeline, track-by-ID and profile/settings.
 - **Admin command center** — verification, priority assignment, status updates with timeline notes, analytics and map monitoring.
 - **Secure auth** — JWT access tokens, bcrypt password hashing, server-side logout revocation, role-based citizen/admin routes, protected APIs and RBAC checks on every admin endpoint.
-- **Flexible storage** — S3-compatible cloud storage when configured, validated local uploads otherwise.
+- **Flexible storage** — Supabase Storage for production complaint images, validated local uploads in development.
 - **Municipal readiness (opt-in)** — six BMC-ready categories, department routing, external reference IDs and status sync through a future official adapter. Disabled by default; no government access or partnership is assumed. See `docs/MUNICIPAL_INTEGRATION.md`.
 
 ---
@@ -27,12 +27,12 @@ A futuristic, bilingual civic-technology platform for reporting, mapping and tra
 | Databases | SQL (SQLAlchemy + aiosqlite) for users/auth/fallback complaints; MongoDB (Motor) for complaint documents when reachable |
 | GIS | OpenStreetMap + Leaflet 1.9.4, Nominatim geocoding |
 | AI | Google Gemini (`google-genai`), local EN/HI NLP engine, optional Sentence Transformers similarity |
-| Media | S3-compatible cloud storage or local filesystem |
+| Media | Supabase Storage (production) or local filesystem (development) |
 | Auth | PyJWT + bcrypt |
 
 > Only one complaint store is active at a time: MongoDB when `MONGODB_URI` is reachable, otherwise the SQL complaint table. There are no duplicate writes.
 
-> **Supported runtime:** Python 3.11+ is the minimum for deployment. The exact tested set is pinned in `backend/constraints-python3.11.txt`; install the core runtime with `pip install -r requirements.txt -c constraints-python3.11.txt`. The default install is intentionally core-only: the optional semantic-similarity stack is in `backend/requirements-ai.txt` and is installed with `pip install -r requirements-ai.txt -c constraints-python3.11.txt` (it pulls PyTorch/Transformers and is not used by the Docker image). It was validated in a clean CPython 3.11.18 virtualenv with the complete test suite and `pip check`, and `pip-audit` found no known vulnerabilities. `asyncpg` (PostgreSQL), `redis` (shared rate limits) and `sentence-transformers` (semantic similarity) are optional production backends; `httpx` is for tests/audits and `pydantic-settings` is declared but unused. The original Python 3.9.6 environment was kept unchanged for local reference only: `constraints-python3.9.txt` is legacy and has 42 known vulnerabilities whose fixes require Python 3.10/3.11, so it must not be deployed.
+> **Supported runtime:** Python 3.11+ is the minimum for deployment. The exact tested set is pinned in `backend/constraints-python3.11.txt`; install the core runtime with `pip install -r requirements.txt -c constraints-python3.11.txt`. The default install is intentionally core-only: the optional semantic-similarity stack is in `backend/requirements-ai.txt` and is installed with `pip install -r requirements-ai.txt -c constraints-python3.11.txt` (it pulls PyTorch/Transformers and is not used by the Docker image). It was validated in a clean CPython 3.11.18 virtualenv with the complete test suite and `pip check`, and `pip-audit` found no known vulnerabilities. `asyncpg` (PostgreSQL), `redis` (shared rate limits) and `sentence-transformers` (semantic similarity) are optional production backends; `httpx` powers the Supabase Storage REST client and the test/audit scripts, and `pydantic-settings` is declared but unused. The original Python 3.9.6 environment was kept unchanged for local reference only: `constraints-python3.9.txt` is legacy and has 42 known vulnerabilities whose fixes require Python 3.10/3.11, so it must not be deployed.
 
 ---
 
@@ -56,7 +56,7 @@ Key settings:
 | `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | Auth tokens | local auto-generated secret, HS256, 1440 min |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini assistant | empty → local NLP fallback |
 | `ADMIN_EMAILS` | Emails granted admin on registration | empty |
-| `CLOUD_STORAGE_*` | S3/R2/MinIO media | empty → local uploads |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Supabase Storage for complaint images | empty → local uploads in development; required in production |
 | `DEFAULT_CITY`, `DEFAULT_MAP_LAT`, `DEFAULT_MAP_LNG` | Default city | Bhopal, 23.2599, 77.4126 |
 | `SEED_DEMO_DATA` | Seed labelled synthetic reports | true (set `false` in production) |
 | `APP_ENV`, `DEBUG`, `LOG_LEVEL` | Runtime profile | development, true, INFO |
@@ -226,7 +226,7 @@ Full request/response shapes are documented in `docs/IMPLEMENTATION_PLAN.md`.
 2. **Database** — use PostgreSQL in production: `SQL_DATABASE_URL=postgresql+asyncpg://user:password@host:5432/dbname` (plain `postgresql://` URLs are normalized automatically, including Neon's `sslmode`/`channel_binding` parameters). Production rejects SQLite and requires `RUN_DB_MIGRATIONS_ON_STARTUP=false`; run `cd backend && python -m app.scripts.migrate_db` once before starting workers. The existing versioned, idempotent migrations add missing indexes and create the logout revocation table without ever deleting or rewriting existing rows. SQLite remains the default for local development.
 3. **Backup before changes** — `cd backend && .venv/bin/python -m app.scripts.backup_db --label pre-deploy` writes a verified, timestamped snapshot to `backend/backups/` (SQLite only; use `pg_dump` for PostgreSQL).
 4. **Demo data** — set `SEED_DEMO_DATA=false` so synthetic Bhopal reports are not seeded into production.
-5. **Media** — configure complete `CLOUD_STORAGE_*` credentials for S3/R2/MinIO. Production rejects `CLOUD_STORAGE_PROVIDER=local` and incomplete settings during startup validation, and never falls back to local disk on upload failure. Local upload fallback is development-only. For R2, set `CLOUD_STORAGE_REGION=auto`; the client also disables botocore's unsupported full-object CRC-32 checksum automatically.
+5. **Media** — create a Supabase Storage bucket named `complaint-images` and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, and `SUPABASE_STORAGE_PUBLIC`. The server-side service-role key is required for uploads and deletes and must never reach the frontend; the anon key alone is not sufficient unless the bucket has unsafe public write policies. With `SUPABASE_STORAGE_PUBLIC=true` the backend returns stable public object URLs. With `SUPABASE_STORAGE_PUBLIC=false` it returns signed, expiring URLs and `GET /api/storage/url` mints a fresh one. Upload failures never fall back to local disk in production; local upload fallback is development-only. The legacy `CLOUD_STORAGE_*` S3/R2/MinIO settings remain for development only and are no longer part of production validation.
 6. **Process** — run behind a TLS-terminating reverse proxy, e.g. `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --no-access-log`. Production requires `RATE_LIMIT_ENABLED=true` and `RATE_LIMIT_BACKEND=redis` (or `auto` with `REDIS_URL`) so limits are shared across workers; enable `TRUST_PROXY_HEADERS` only when the proxy is trusted. If Redis is unavailable, protected endpoints fail closed with HTTP 503.
 7. **Probes** — point platform health checks at `/health` (liveness) or `/health/ready` (verifies SQL and shared rate-limit connectivity; returns 503 when unavailable). Render uses `/api/health` in the free-tier guide.
 8. **Admin** — create accounts with `app.scripts.create_admin`; never grant admin by editing the database directly. All `/api/admin/*` routes require a verified JWT with the `admin` role.
@@ -242,9 +242,9 @@ Full request/response shapes are documented in `docs/IMPLEMENTATION_PLAN.md`.
 | `ALLOWED_ORIGINS` | Comma-separated trusted HTTPS origins only | No wildcard and no automatic localhost origins in production. |
 | `ALLOWED_HOSTS` | Explicit hostnames serving the API | Host-header allowlisting is enabled only in production; required when proxy headers are trusted. |
 | `TRUST_PROXY_HEADERS` | `true` only behind a trusted TLS proxy/load balancer, otherwise `false` | Prevents clients from spoofing `X-Forwarded-For` and bypassing rate limits. The container entrypoint requires a real `FORWARDED_ALLOW_IPS` when this is true. |
-| `CLOUD_STORAGE_PROVIDER` | `s3`, `r2`, or `minio` with complete credentials | `local` uploads are development-only and are rejected during production startup validation. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Real Supabase project URL, server-side service-role secret, and `complaint-images` bucket | Production requires Supabase Storage. The anon key is not sufficient for server-side uploads/deletes; local uploads are development-only. |
 
-Startup refuses to run with an unsafe combination of these settings. Do not copy a development `.env` into production and do not invent credentials; obtain every secret from the deployment secret manager. For the prepared ₹0 stack (Cloudflare Pages + Render Free + Neon + Upstash + R2), see `docs/FREE_TIER_DEPLOYMENT.md` and `deploy/free-tier.env.example`.
+Startup refuses to run with an unsafe combination of these settings. Do not copy a development `.env` into production and do not invent credentials; obtain every secret from the deployment secret manager. For the prepared ₹0 stack (Cloudflare Pages + Render Free + Neon + Upstash + Supabase Storage), see `docs/FREE_TIER_DEPLOYMENT.md` and `deploy/free-tier.env.example`.
 
 ---
 

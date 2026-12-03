@@ -245,6 +245,8 @@ def test_save_upload_uses_cloud_url_and_validation() -> None:
         upload = DummyUpload("photo.png", valid_png())
         with patch.object(type(storage_service.settings), "is_production", new=PropertyMock(return_value=False)), patch.object(
             type(storage_service.settings), "cloud_storage_enabled", new=PropertyMock(return_value=True)
+        ), patch.object(
+            type(storage_service.settings), "supabase_storage_enabled", new=PropertyMock(return_value=False)
         ), patch.object(storage_service, "_save_cloud", return_value="https://cdn.example.invalid/uploads/a.png") as save_cloud:
             url = await storage_service.save_upload(upload)
         check("save_upload returns cloud URL", url == "https://cdn.example.invalid/uploads/a.png", url)
@@ -266,14 +268,279 @@ def test_docs_and_examples() -> None:
     docs = (ROOT / "docs/PRODUCTION_READINESS.md").read_text(encoding="utf-8")
     free_tier = (ROOT / "deploy/free-tier.env.example").read_text(encoding="utf-8")
     free_tier_docs = (ROOT / "docs/FREE_TIER_DEPLOYMENT.md").read_text(encoding="utf-8")
-    check(".env.example documents CLOUD_STORAGE_PUBLIC_BASE_URL", "CLOUD_STORAGE_PUBLIC_BASE_URL=" in env_example)
-    check("staging env example documents CLOUD_STORAGE_PUBLIC_BASE_URL", "CLOUD_STORAGE_PUBLIC_BASE_URL=" in staging)
-    check("production docs mention public base URL", "CLOUD_STORAGE_PUBLIC_BASE_URL" in docs)
-    check("free-tier env example documents public base URL", "CLOUD_STORAGE_PUBLIC_BASE_URL=" in free_tier)
     check(
-        "free-tier docs record the R2 payment-method blocker",
-        "payment method" in free_tier_docs and "Backblaze B2" in free_tier_docs,
+        ".env.example documents the Supabase storage settings",
+        all(
+            key in env_example
+            for key in (
+                "SUPABASE_URL=",
+                "SUPABASE_SERVICE_ROLE_KEY=",
+                "SUPABASE_STORAGE_BUCKET=",
+            )
+        ),
     )
+    check(
+        "staging env example documents the Supabase storage settings",
+        all(
+            key in staging
+            for key in (
+                "SUPABASE_URL=",
+                "SUPABASE_SERVICE_ROLE_KEY=",
+                "SUPABASE_STORAGE_BUCKET=",
+            )
+        ),
+    )
+    check(
+        "production docs mention the Supabase service-role key",
+        "SUPABASE_SERVICE_ROLE_KEY" in docs,
+    )
+    check(
+        "free-tier env example documents the Supabase storage settings",
+        all(
+            key in free_tier
+            for key in (
+                "SUPABASE_URL=",
+                "SUPABASE_SERVICE_ROLE_KEY=",
+                "SUPABASE_STORAGE_BUCKET=",
+            )
+        ),
+    )
+    check(
+        "free-tier docs explain the Supabase bucket exposure trade-off",
+        "SUPABASE_STORAGE_PUBLIC" in free_tier_docs
+        and "anyone who knows" in free_tier_docs,
+    )
+
+
+def test_supabase_public_upload() -> None:
+    from unittest.mock import AsyncMock
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {}
+
+    async def fake_request(method, url, **kwargs):
+        captured.update(method=method, url=url, kwargs=kwargs)
+        return FakeResponse()
+
+    async def run() -> str:
+        with patch.multiple(
+            settings,
+            supabase_url="https://project-ref.supabase.co",
+            supabase_anon_key="anon-key",
+            supabase_service_role_key="service-role-key",
+            supabase_storage_bucket="complaint-images",
+            supabase_storage_public=True,
+        ), patch.object(
+            storage_service, "_supabase_request", new=AsyncMock(side_effect=fake_request)
+        ):
+            return await storage_service._save_supabase(
+                "photo.png", valid_png(), "image/png"
+            )
+
+    url = asyncio.run(run())
+    check(
+        "Supabase public upload returns the public object URL",
+        url
+        == "https://project-ref.supabase.co/storage/v1/object/public/complaint-images/uploads/photo.png",
+        url,
+    )
+    check(
+        "Supabase upload uses the bucket object endpoint",
+        captured.get("method") == "POST"
+        and captured.get("url", "").endswith(
+            "/storage/v1/object/complaint-images/uploads/photo.png"
+        ),
+        str(captured.get("url")),
+    )
+    headers = captured.get("kwargs", {}).get("headers", {})
+    check(
+        "Supabase upload authenticates with the service-role key",
+        headers.get("apikey") == "service-role-key"
+        and headers.get("Authorization") == "Bearer service-role-key",
+        str(headers),
+    )
+    check(
+        "Supabase upload sends the validated content type",
+        headers.get("Content-Type") == "image/png",
+        str(headers),
+    )
+
+
+def test_supabase_private_upload_uses_signed_url() -> None:
+    from unittest.mock import AsyncMock
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload=None):
+            self._payload = payload or {}
+            self.status_code = 200
+            self.text = ""
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    async def fake_request(method, url, **kwargs):
+        calls.append((method, url, kwargs))
+        if "/object/sign/" in url:
+            return FakeResponse({"signedURL": "/object/sign/complaint-images/uploads/photo.png?token=abc"})
+        return FakeResponse()
+
+    async def run() -> str:
+        with patch.multiple(
+            settings,
+            supabase_url="https://project-ref.supabase.co",
+            supabase_anon_key="anon-key",
+            supabase_service_role_key="service-role-key",
+            supabase_storage_bucket="complaint-images",
+            supabase_storage_public=False,
+            supabase_signed_url_ttl_seconds=3600,
+        ), patch.object(
+            storage_service, "_supabase_request", new=AsyncMock(side_effect=fake_request)
+        ):
+            return await storage_service._save_supabase(
+                "photo.png", valid_png(), "image/png"
+            )
+
+    url = asyncio.run(run())
+    check(
+        "private Supabase upload returns an absolute signed URL",
+        url
+        == "https://project-ref.supabase.co/storage/v1/object/sign/complaint-images/uploads/photo.png?token=abc",
+        url,
+    )
+    check(
+        "private Supabase upload asks for a signed URL after uploading",
+        any("/object/sign/" in call[1] for call in calls),
+        str([call[1] for call in calls]),
+    )
+
+
+def test_supabase_delete() -> None:
+    from unittest.mock import AsyncMock
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+        text = ""
+
+        def raise_for_status(self):
+            return None
+
+    async def fake_request(method, url, **kwargs):
+        captured.update(method=method, url=url, kwargs=kwargs)
+        return FakeResponse()
+
+    async def run() -> bool:
+        with patch.multiple(
+            settings,
+            supabase_url="https://project-ref.supabase.co",
+            supabase_anon_key="anon-key",
+            supabase_service_role_key="service-role-key",
+            supabase_storage_bucket="complaint-images",
+            supabase_storage_public=True,
+        ), patch.object(
+            storage_service, "_supabase_request", new=AsyncMock(side_effect=fake_request)
+        ):
+            return await storage_service.delete_upload(
+                "https://project-ref.supabase.co/storage/v1/object/public/complaint-images/uploads/photo.png"
+            )
+
+    deleted = asyncio.run(run())
+    check("Supabase delete reports success", deleted is True)
+    check(
+        "Supabase delete targets the object endpoint",
+        captured.get("method") == "DELETE"
+        and captured.get("url", "").endswith(
+            "/storage/v1/object/complaint-images/uploads/photo.png"
+        ),
+        str(captured.get("url")),
+    )
+
+
+def test_supabase_reference_validation() -> None:
+    with patch.multiple(
+        settings,
+        supabase_url="https://project-ref.supabase.co",
+        supabase_storage_bucket="complaint-images",
+    ):
+        try:
+            storage_service._storage_key(
+                "https://evil.example/storage/v1/object/public/complaint-images/uploads/x.png"
+            )
+            check("foreign storage URLs are rejected", False, "expected HTTPException")
+        except HTTPException as exc:
+            check("foreign storage URLs are rejected", exc.status_code == 400, str(exc))
+
+        try:
+            storage_service._storage_key(
+                "https://project-ref.supabase.co/storage/v1/object/public/other-bucket/uploads/x.png"
+            )
+            check("foreign bucket URLs are rejected", False, "expected HTTPException")
+        except HTTPException as exc:
+            check("foreign bucket URLs are rejected", exc.status_code == 400, str(exc))
+
+        try:
+            storage_service._storage_key("uploads/../secrets.txt")
+            check("path traversal is rejected", False, "expected HTTPException")
+        except HTTPException as exc:
+            check("path traversal is rejected", exc.status_code == 400, str(exc))
+
+        check(
+            "bare object keys resolve under uploads/",
+            storage_service._storage_key("uploads/photo.png") == "uploads/photo.png",
+        )
+
+
+def test_save_upload_prefers_supabase() -> None:
+    async def run() -> None:
+        from unittest.mock import AsyncMock, PropertyMock
+
+        upload = DummyUpload("photo.png", valid_png())
+        with patch.object(
+            type(storage_service.settings),
+            "is_production",
+            new=PropertyMock(return_value=True),
+        ), patch.object(
+            type(storage_service.settings),
+            "supabase_storage_enabled",
+            new=PropertyMock(return_value=True),
+        ), patch.object(
+            type(storage_service.settings),
+            "cloud_storage_enabled",
+            new=PropertyMock(return_value=False),
+        ), patch.object(
+            storage_service,
+            "_save_supabase",
+            new=AsyncMock(
+                return_value="https://project-ref.supabase.co/storage/v1/object/public/complaint-images/uploads/a.png"
+            ),
+        ) as save_supabase, patch.object(
+            storage_service, "_save_local"
+        ) as save_local:
+            url = await storage_service.save_upload(upload)
+
+        check(
+            "save_upload returns the Supabase URL",
+            url.endswith("/complaint-images/uploads/a.png"),
+            url,
+        )
+        check("save_upload uses Supabase instead of local disk", save_supabase.called and not save_local.called)
+
+    asyncio.run(run())
 
 
 def main() -> int:
@@ -283,6 +550,11 @@ def main() -> int:
     test_card_free_custom_s3_endpoint()
     test_missing_or_invalid_public_base_for_custom_endpoint()
     test_save_upload_uses_cloud_url_and_validation()
+    test_supabase_public_upload()
+    test_supabase_private_upload_uses_signed_url()
+    test_supabase_delete()
+    test_supabase_reference_validation()
+    test_save_upload_prefers_supabase()
     test_docs_and_examples()
     passed = sum(checks)
     print("{}/{} storage public URL checks passed".format(passed, len(checks)))

@@ -28,6 +28,9 @@ _PLACEHOLDER_VALUES = {
     "replace-with-a-strong-random-secret-key",
     "your-storage-access-key",
     "your-storage-secret-key",
+    "your-supabase-url",
+    "your-supabase-anon-key",
+    "your-supabase-service-role-key",
 }
 
 
@@ -113,6 +116,12 @@ def _ensure_env_defaults() -> None:
         "CLOUD_STORAGE_PUBLIC_BASE_URL": "",
         "CLOUD_STORAGE_ACCESS_KEY": "",
         "CLOUD_STORAGE_SECRET_KEY": "",
+        "SUPABASE_URL": "",
+        "SUPABASE_ANON_KEY": "",
+        "SUPABASE_SERVICE_ROLE_KEY": "",
+        "SUPABASE_STORAGE_BUCKET": "complaint-images",
+        "SUPABASE_STORAGE_PUBLIC": "true",
+        "SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS": "3600",
         "DEFAULT_CITY": "Bhopal",
         "DEFAULT_MAP_LAT": "23.2599",
         "DEFAULT_MAP_LNG": "77.4126",
@@ -162,6 +171,23 @@ def _clean(key: str, default: str = "") -> str:
 
 def _is_real(value: str) -> bool:
     return value.strip().lower() not in _PLACEHOLDER_VALUES
+
+
+def _is_configured(value: str) -> bool:
+    """Reject empty values and documentation markers such as ``REPLACE_WITH_*``.
+
+    The exact-string placeholder set above is intentionally narrow. Supabase
+    settings are a required production dependency, so they also reject the
+    ``replace_with``/``your-`` documentation markers used by the examples.
+    """
+    text = (value or "").strip()
+    lowered = text.lower()
+    return (
+        _is_real(text)
+        and "replace_with" not in lowered
+        and "replace-with" not in lowered
+        and not lowered.startswith("your-")
+    )
 
 
 def _float(key: str, default: float) -> float:
@@ -325,6 +351,26 @@ class Settings:
         self.storage_public_base_url: str = _clean("CLOUD_STORAGE_PUBLIC_BASE_URL")
         self.storage_access_key: str = _clean("CLOUD_STORAGE_ACCESS_KEY")
         self.storage_secret_key: str = _clean("CLOUD_STORAGE_SECRET_KEY")
+
+        # Supabase Storage is the production image backend. The project URL and
+        # the server-side secret key are read only from the process environment;
+        # SUPABASE_ANON_KEY is kept for client/future use and is never sufficient
+        # for trusted server-side writes or deletes on its own.
+        self.supabase_url: str = _clean("SUPABASE_URL").rstrip("/")
+        self.supabase_anon_key: str = _clean("SUPABASE_ANON_KEY")
+        self.supabase_service_role_key: str = _clean("SUPABASE_SERVICE_ROLE_KEY")
+        self.supabase_storage_bucket: str = (
+            _clean("SUPABASE_STORAGE_BUCKET", "complaint-images") or "complaint-images"
+        )
+        self.supabase_storage_public: bool = _bool("SUPABASE_STORAGE_PUBLIC", True)
+        self.supabase_signed_url_ttl_seconds: int = max(
+            60, _int("SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS", 3600)
+        )
+        # Server-side storage operations use the service-role key when present.
+        # The anon key is only a development fallback for permissive buckets.
+        # ``supabase_storage_key`` is derived in the property below so tests and
+        # runtime environment changes are reflected without re-instantiation.
+
         self.upload_dir: Path = BACKEND_DIR / "uploads"
         self.max_upload_bytes: int = _int("MAX_UPLOAD_MB", 5) * 1024 * 1024
         self.allowed_image_extensions = {".jpg", ".jpeg", ".png", ".webp"}
@@ -374,12 +420,27 @@ class Settings:
 
     @property
     def cloud_storage_enabled(self) -> bool:
+        """Legacy S3-compatible storage (development/backward compatibility)."""
         return (
             self.storage_provider in ("s3", "r2", "minio")
             and bool(self.storage_bucket)
             and _is_real(self.storage_access_key)
             and _is_real(self.storage_secret_key)
         )
+
+    @property
+    def supabase_storage_enabled(self) -> bool:
+        """True when Supabase Storage can be used for server-side operations."""
+        return (
+            _is_configured(self.supabase_url)
+            and bool(self.supabase_storage_bucket)
+            and _is_configured(self.supabase_storage_key)
+        )
+
+    @property
+    def supabase_storage_key(self) -> str:
+        """Prefer the service-role key; fall back to the anon key."""
+        return self.supabase_service_role_key or self.supabase_anon_key
 
 
 settings = Settings()
@@ -450,18 +511,35 @@ def validate_production_settings(runtime_settings: "Settings") -> List[str]:
             problems.append("REDIS_URL is required for shared rate limiting in production")
         if runtime_settings.trust_proxy_headers and not runtime_settings.allowed_hosts:
             problems.append("TRUST_PROXY_HEADERS requires ALLOWED_HOSTS in production")
-    storage_provider = (
-        str(getattr(runtime_settings, "storage_provider", "local") or "local").strip().lower()
+    # Image storage is Supabase Storage in production. The legacy S3/R2/MinIO
+    # settings remain available for local development, but they are no longer
+    # part of the production contract and must not be required to boot.
+    supabase_configured = bool(
+        getattr(runtime_settings, "supabase_storage_enabled", False)
     )
-    if storage_provider == "local":
+    if not supabase_configured:
         problems.append(
-            "CLOUD_STORAGE_PROVIDER=local is not allowed in production; "
-            "configure s3, r2, or minio"
+            "Supabase Storage is required in production: set SUPABASE_URL, "
+            "SUPABASE_SERVICE_ROLE_KEY and SUPABASE_STORAGE_BUCKET"
         )
-    elif storage_provider not in ("s3", "r2", "minio"):
-        problems.append("CLOUD_STORAGE_PROVIDER must be s3, r2, or minio in production")
-    elif not bool(getattr(runtime_settings, "cloud_storage_enabled", False)):
-        problems.append("CLOUD_STORAGE_* settings are incomplete for the configured provider")
+    else:
+        supabase_url = str(
+            getattr(runtime_settings, "supabase_url", "") or ""
+        ).strip()
+        if not supabase_url.lower().startswith("https://") or not _is_configured(
+            supabase_url
+        ):
+            problems.append(
+                "SUPABASE_URL must be a real https:// project URL in production"
+            )
+        service_role_key = str(
+            getattr(runtime_settings, "supabase_service_role_key", "") or ""
+        )
+        if not _is_configured(service_role_key):
+            problems.append(
+                "SUPABASE_SERVICE_ROLE_KEY must be a real server-side secret in "
+                "production; the anon key is not sufficient for uploads and deletes"
+            )
     # ``getattr`` keeps this validator compatible with lightweight test stubs
     # that model only the settings relevant to their own checks.
     if bool(getattr(runtime_settings, "municipal_integration_enabled", False)):

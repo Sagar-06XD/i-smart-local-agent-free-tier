@@ -1,189 +1,407 @@
-# Free-tier public deployment (Render + Neon + Upstash + S3-compatible storage + Cloudflare Pages)
+> **Review note:** This manifest was reviewed on 2026-12-02. Provider resources
+> may already exist; confirm each dashboard before provisioning anything new.
+>
+> **STOP CONDITION:** Replace every `REPLACE_WITH_*` marker before deployment.
+> If any marker remains, stop and do not deploy. The application's exact-string
+> placeholder validator is narrow and does not catch every marker.
 
-Status: **prepared, not deployed**. No account, resource, credential, migration,
-or administrator was created while preparing this document.
+# Free-tier public deployment manifest (corrected for review)
 
-This path targets a public demo at **₹0** using only free plans. It does not
-require a paid Render shell, a paid database, a paid Redis instance, or paid
-object storage. It deliberately excludes the optional PyTorch /
-`sentence-transformers` stack; the deterministic local NLP fallback remains
-active.
+Status: **prepared, not deployed to production.** The private deployment
+repository and the existing Render service are already provisioned. Neon,
+Upstash, Supabase Storage, and Cloudflare Pages state must be confirmed in their
+dashboards before provisioning anything new. No provider credentials are stored
+in this repository; no database migration or administrator provisioning has been
+verified here. This document is the provisioning manifest for review; it is not
+an instruction to deploy.
+
+Target: public demo at **strict ₹0** using only free plans, with no payment
+method, no paid feature, and no silent paid fallback. If any provider requires a
+payment method, stop and report instead of continuing.
 
 ## Architecture
 
-| Layer | Provider | Free-tier constraint |
+| Layer | Provider | Free-plan choice |
 |---|---|---|
-| Frontend | Cloudflare Pages | Static `frontend/` directory; build-time API origin |
-| API | Render Free Web Service (Docker) | 512 MB RAM, 0.1 CPU, one worker, sleeps when idle |
-| SQL | Neon Free PostgreSQL | Pooled URL for the app, direct URL for migrations |
-| Rate limits | Upstash Free Redis | TLS `rediss://` URL; shared across workers |
-| Uploads | Card-free S3-compatible storage | Supabase Storage Free (1 GB) is the safest no-card option; a public bucket URL serves the images |
+| Frontend | Cloudflare Pages Free | Static `frontend/` output; build-time API origin |
+| API | Render Free Web Service (Docker) | 512 MB, 0.1 CPU, one worker, idle spin-down |
+| SQL | Neon Free PostgreSQL | Pooled URL for the app; direct URL for migrations/admin |
+| Rate limits | Upstash Free Redis | TLS `rediss://` URL shared by workers |
+| Uploads | Supabase Storage Free | Storage REST API; public or signed URLs |
+| One-off jobs | GitHub Actions Free | Manual-dispatch database migration workflow (`.github/workflows/migrate-db.yml`); administrator provisioning remains a separate approved step |
 
-The SQL store must be PostgreSQL in production. SQLite, local uploads, demo
-seeding, and startup migrations are rejected by the application's production
-guards.
+The application requires PostgreSQL in production. SQLite, local uploads, demo
+seeding, startup migrations, non-HTTPS CORS origins (including bare `*`), and
+the in-memory rate limiter are rejected by production validation. The validator
+checks only the HTTPS prefix for origins, so `https://*` still needs a manual
+exact-origin review.
 
-## Storage blocker under strict ₹0
+## 1. Render environment audit
 
-Cloudflare R2 has a free usage tier, but activating R2 still requires completing
-a billing checkout with a payment method. Because this deployment forbids
-payment methods, **R2 cannot be used as-is without violating the ₹0 rule**.
+This list was checked against `backend/app/core/config.py`,
+`deploy/docker-entrypoint.sh`, `backend/app/main.py`, and
+`backend/app/modules/storage/service.py`.
 
-Card-free S3-compatible alternatives:
+### Startup-validated values (production boot fails closed)
 
-| Option | Free allowance | Notes |
+| Render variable | Read by | Validation / why required |
 |---|---|---|
-| Supabase Storage Free | 1 GB | No card required; S3-compatible; public bucket URL; free projects pause after one week of inactivity; recommended |
-| Backblaze B2 Free | 10 GB storage, free egress up to 3x stored | S3-compatible; public bucket URL; Backblaze B2 billing references a credit card on file, so confirm at signup that no payment method is required before using it |
+| `APP_ENV=production` | `Settings.app_env` / `is_production` | Enables production validation and disables local bootstrap |
+| `DEBUG=false` | `Settings.debug` | Production rejects `true` |
+| `JWT_SECRET_KEY` | `Settings.jwt_secret_key` | Must be a real secret of 32+ characters; never auto-generated in production |
+| `ALLOWED_ORIGINS` | CORS middleware | Exact Pages HTTPS origin; production rejects empty, `null`, and non-HTTPS entries |
+| `ALLOWED_HOSTS` | `TrustedHostMiddleware` | Validator requires a non-empty list; the middleware then enforces the exact hosts. Include the Render hostname plus loopback probe names |
+| `SQL_DATABASE_URL` | async SQLAlchemy engine | Validator requires a normalized `postgresql+asyncpg://` URL; the Neon pooled URL is the deployment choice, not a code requirement |
+| `REDIS_URL` | shared rate limiter | Validator requires a non-empty value when `RATE_LIMIT_BACKEND` is `redis`/`auto`; it does not enforce TLS, so use Upstash `rediss://` operationally |
+| `RATE_LIMIT_ENABLED=true` | rate limiter | Production rejects `false` |
+| `RATE_LIMIT_BACKEND=redis` | rate limiter | `memory` is rejected in production |
+| `SUPABASE_URL` | `Settings.supabase_url` | Real `https://` project URL; required in production |
+| `SUPABASE_SERVICE_ROLE_KEY` | Storage REST credentials | Real server-side secret; required in production. The anon key alone is rejected for uploads/deletes |
+| `SUPABASE_STORAGE_BUCKET` | `Settings.supabase_storage_bucket` | Defaults to `complaint-images`; bucket existence is an operational check |
+| `SEED_DEMO_DATA=false` | startup seeding | Production rejects `true`; no demo DB copy |
+| `RUN_DB_MIGRATIONS_ON_STARTUP=false` | startup | Production rejects startup migrations |
 
-Both use the existing `CLOUD_STORAGE_*` settings:
+`validate_production_settings()` is called from the lifespan hook before the
+application serves traffic; in production it raises `RuntimeError` for every
+reported problem. It does **not** verify bucket existence, the Supabase
+service-role key's validity, the bucket's public/private setting, the Redis TLS
+scheme, or the spelling of the Render hostname. Those are deployment checks.
 
-- `CLOUD_STORAGE_PROVIDER=s3`
-- `CLOUD_STORAGE_REGION=<provider region>`
-- `CLOUD_STORAGE_ENDPOINT_URL=<provider S3 endpoint>`
-- `CLOUD_STORAGE_PUBLIC_BASE_URL=<public bucket URL base>`
+The `REPLACE_WITH_*` values in the example are documentation markers, not safe
+secrets. The Supabase URL and service-role key reject `REPLACE_WITH_*`,
+`replace-with-*`, and `your-*` markers at startup. The other settings use a small
+exact-string placeholder set, so stop deployment if any marker remains.
 
-Do not add a payment method just to enable R2. If neither card-free option is
-acceptable, image uploads cannot be deployed within the stated constraint.
+### Runtime-required storage values
 
-## External resources that must be created
+These values are read by the application. Startup validation checks their
+presence and the HTTPS scheme, but not the bucket's existence or its access
+policy.
 
-Creating any of these is an external action and requires explicit approval.
+| Render variable | Read by | Validation boundary |
+|---|---|---|
+| `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS` | signed-URL builder | No startup check; defaults to 3600 and is clamped to at least 60 |
+| `SUPABASE_STORAGE_PUBLIC` | URL builder | `true` returns public URLs and requires public-read on the bucket; `false` returns signed URLs |
+| `MAX_UPLOAD_MB` | upload validator | Optional; defaults to 5 MB |
 
-1. **New GitHub repository** for this candidate (not a push to the existing
-   `main`). Suggested name: `ai-smart-local-agent-free-tier`. Render and
-   Cloudflare Pages both deploy from this repository.
-2. **Neon project** with one database and role. Collect both connection strings:
-   - pooled host containing `-pooler` → `SQL_DATABASE_URL` for Render;
-   - direct host without `-pooler` → migrations and administrator provisioning.
-3. **Upstash Redis database** with TLS enabled. Collect its `rediss://` URL.
-4. **Object storage (card-free alternative required).** The prepared R2 shape is:
-   bucket plus an S3 API token scoped to that bucket, public read access
-   (`r2.dev` or a custom domain), endpoint
-   `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, and region `auto`. R2
-   requires a billing checkout with a payment method, so under strict ₹0 use a
-   card-free S3-compatible provider instead. Supabase Storage Free is the
-   safest choice (no card, 1 GB); Backblaze B2 Free (10 GB) is an alternative
-   only if signup confirms no payment method is required. Both work with the
-   same `CLOUD_STORAGE_*` variables.
-5. **Render Free Web Service** created from the new repository using the
-   repository `Dockerfile`.
-6. **Cloudflare Pages project** created from the same repository with output
-   directory `frontend`.
+Render injects `PORT`; do not set a conflicting value. The entrypoint binds
+`0.0.0.0:$PORT` and defaults to 8000 only when `PORT` is absent.
 
-Keep every generated password, token, and connection string in the provider's
-secret/environment settings. Do not put them in this repository, a Dockerfile,
-frontend files, logs, or chat.
+`TRUST_PROXY_HEADERS=false` is also set. With it false, `_client_ip()` uses
+`request.client.host` and ignores `X-Forwarded-For`/`X-Real-IP`. On Render that
+is the proxy/edge peer, so visitors arriving through the same peer share the
+`auth`, `chat`, or `upload` budget for that minute. The Redis counters are
+shared across workers, but the limits are **not per-end-user IP** and must not
+be described as client-level. They remain non-spoofable because forwarded
+headers are ignored. The entrypoint adds uvicorn `--proxy-headers` only when
+this is true; enabling it requires `FORWARDED_ALLOW_IPS` with real Render proxy
+CIDRs, never `*`, loopback-only, or a placeholder.
 
-## Values to prepare (placeholders only)
+### Operational values with safe defaults (explicitly set for clarity)
 
-Use `deploy/free-tier.env.example` as the shape. Replace every `REPLACE_WITH_*`
-value inside Render's environment settings.
+| Render variable | Read by | Value / purpose |
+|---|---|---|
+| `APP_NAME` | OpenAPI title | Display name only |
+| `WEB_CONCURRENCY=1` | container entrypoint | Defaults to 1; not app startup validation. Keep one worker for 512 MB |
+| `LOG_LEVEL=INFO` | logging setup | Avoid debug logging in production |
+| `JWT_ALGORITHM=HS256` | JWT encode/decode | Must match the token signer |
+| `ACCESS_TOKEN_EXPIRE_MINUTES=1440` | JWT lifetime | Production rejects values above 1440 |
+| `AUTH_RATE_LIMIT_PER_MINUTE=20` | rate limiter | Auth endpoint budget |
+| `CHAT_RATE_LIMIT_PER_MINUTE=40` | rate limiter | Chat endpoint budget |
+| `UPLOAD_RATE_LIMIT_PER_MINUTE=30` | rate limiter | Upload endpoint budget |
+| `GEMINI_API_KEY=""` | AI router | Empty key keeps Gemini disabled and local NLP active |
+| `GEMINI_MODEL` | health/status display | Unused for network calls while the key is empty |
+| `SIMILARITY_THRESHOLD=0.78` | local duplicate scoring | Used by the deterministic fallback |
+| `MAX_UPLOAD_MB=5` | upload validation | Below Supabase's 50 MB Free limit |
+| `DEFAULT_CITY`, `DEFAULT_MAP_LAT`, `DEFAULT_MAP_LNG`, `DEFAULT_MAP_ZOOM` | GIS defaults | Bhopal demo defaults |
+| `MUNICIPAL_INTEGRATION_ENABLED=false` | municipal adapter | Must stay disabled without written authorization |
+| `MUNICIPAL_AUTHORIZATION_CONFIRMED=false` | municipal validator | No authorization claimed |
+| `MUNICIPAL_ADAPTER=disabled` | municipal adapter | No invented adapter |
 
-| Variable | Value |
+### Removed because they are unnecessary or misleading
+
+| Variable | Reason removed from the Render manifest |
 |---|---|
-| `APP_ENV` | `production` |
-| `DEBUG` | `false` |
-| `JWT_SECRET_KEY` | Random secret, at least 32 characters, stored only in Render |
-| `ALLOWED_ORIGINS` | Exact Pages origin, e.g. `https://<project>.pages.dev` |
-| `ALLOWED_HOSTS` | `<render-service>.onrender.com,localhost,127.0.0.1` |
-| `SQL_DATABASE_URL` | Neon **pooled** URL; `sslmode`/`channel_binding` are normalized for asyncpg automatically |
-| `REDIS_URL` | Upstash `rediss://...` URL |
-| `RATE_LIMIT_ENABLED` | `true` |
-| `RATE_LIMIT_BACKEND` | `redis` |
-| `TRUST_PROXY_HEADERS` | `false` unless Render proxy CIDRs are confirmed |
-| `CLOUD_STORAGE_PROVIDER` | `s3` for Backblaze B2 or Supabase Storage |
-| `CLOUD_STORAGE_REGION` | Provider region (B2 example: `us-west-004`) |
-| `CLOUD_STORAGE_ENDPOINT_URL` | Provider S3 endpoint |
-| `CLOUD_STORAGE_PUBLIC_BASE_URL` | Public bucket URL base (no trailing slash) |
-| `CLOUD_STORAGE_BUCKET` | Bucket name |
-| `CLOUD_STORAGE_ACCESS_KEY` / `CLOUD_STORAGE_SECRET_KEY` | Provider S3 key pair |
-| `GEMINI_API_KEY` | Empty to use the local fallback; optional if a free key is available |
-| `SEED_DEMO_DATA` | `false` |
-| `RUN_DB_MIGRATIONS_ON_STARTUP` | `false` |
-| `WEB_CONCURRENCY` | `1` |
-| `PORT` | `10000` (Render injects this; the entrypoint honours it) |
+| `MONGODB_URI`, `MONGODB_DB_NAME` | MongoDB is optional. `MONGODB_URI` defaults to empty and the app selects `SQLComplaintRepository`. No MongoDB resource is provisioned. |
+| `ADMIN_EMAILS` | Only consulted in non-production code paths; production admin access is the database role, not an email allowlist. |
+| `EMBEDDING_MODEL_NAME` | Only used if the optional `sentence-transformers` package is importable. It is not installed in the default image. |
+| `API_V1_PREFIX` | Read into settings but unused; routers hardcode `/api`. Keeping it implies a routing effect that does not exist. |
+| `FORWARDED_ALLOW_IPS` | Only read when `TRUST_PROXY_HEADERS=true`, which is intentionally false. |
+| `MUNICIPAL_API_BASE_URL`, `MUNICIPAL_API_TOKEN`, `MUNICIPAL_TIMEOUT_SECONDS` | Only validated/used when municipal integration is enabled; it is disabled. |
 
-`ALLOWED_HOSTS` includes `localhost` and `127.0.0.1` so Render's internal health
-probe is accepted even if it does not send the public hostname. Host checks
-still reject every other host.
+Important: when `APP_ENV=production`, the local `.env` bootstrap is a no-op. The
+application therefore relies on the Render environment for every required value;
+missing values are not repaired from local defaults. This is intentional and
+fails closed.
 
-## Deployment order
+## 2. Supabase Storage integration
 
-### 1. Publish the candidate to the new repository
+The backend talks to Supabase Storage through its Storage REST API, not through
+S3 compatibility keys. Only three values are required to boot production:
 
-Push the candidate contents (without local `.env`, databases, caches, uploads,
-or the existing repository history). The existing `main` branch must not be
-modified. Render and Pages should track the new repository's deployment branch.
-
-### 2. Create Neon and apply the schema externally
-
-Render Free has no shell. Run the migration from a trusted machine or a
-free GitHub Actions workflow using the **direct** Neon URL:
-
-```bash
-cd backend
-SQL_DATABASE_URL="postgresql://...direct..." \
-  python -m app.scripts.migrate_db
+```text
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<server-side secret>
+SUPABASE_STORAGE_BUCKET=complaint-images
 ```
 
-The migration command validates only database settings, applies the idempotent
-migration set once, and never seeds demo data. Keep
-`RUN_DB_MIGRATIONS_ON_STARTUP=false` in Render.
+Create the bucket once in the Supabase dashboard (**Storage → New bucket**).
+The application never creates buckets. If the bucket does not exist, uploads
+fail with HTTP 503.
 
-Then provision a separate presentation administrator, again with the direct
-URL, never by copying the local demo database:
+`SUPABASE_ANON_KEY` is optional. It is not sufficient for server-side uploads
+and deletes because those operations need the service-role credentials (or
+unsafe public write policies on the bucket). Keep the service-role key only in
+Render's environment; never put it in Git, the frontend, Docker images, logs, or
+chat. Use a dedicated Supabase project for this demo.
 
-```bash
-cd backend
-SQL_DATABASE_URL="postgresql://...direct..." \
-ADMIN_PASSWORD="<strong one-off password>" \
-  python -m app.scripts.create_admin \
-  --email "<admin-email>" --full-name "<display name>"
+### Object layout and URLs
+
+Objects are stored under `uploads/<uuid>.<jpg|jpeg|png|webp>` inside the
+configured bucket. The backend returns:
+
+```text
+# SUPABASE_STORAGE_PUBLIC=true (default)
+https://<project-ref>.supabase.co/storage/v1/object/public/complaint-images/uploads/<uuid>.<ext>
+
+# SUPABASE_STORAGE_PUBLIC=false
+https://<project-ref>.supabase.co/storage/v1/object/sign/complaint-images/uploads/<uuid>.<ext>?token=...
 ```
 
-The password is never accepted as a CLI argument, printed, or stored in plain
-text. Set a unique password and keep it out of chat and source control.
+With a private bucket, signed URLs expire after
+`SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS` (default 3600). A stored complaint
+image then needs `GET /api/storage/url?key=uploads/<uuid>.<ext>` to obtain a
+fresh URL. Public buckets return stable URLs and need no refresh.
 
-### 3. Create the Render service
+### Upload and delete behavior
 
-- Environment: Docker.
-- Repository: the new deployment repository.
-- Branch: the deployment branch.
-- Dockerfile path: `Dockerfile`.
-- Health check path: `/api/health`.
-- Instance type: Free.
-- Environment variables: `deploy/free-tier.env.example` shape, with real values
-  entered only in Render.
-- Do not enable auto-deploy on the existing repository.
+- `POST /api/storage/upload` (authenticated) accepts up to four validated
+  images and returns `{"urls": [...]}`.
+- `GET /api/storage/url?key=...` (authenticated) resolves a stored key or URL to
+  a fresh public or signed URL.
+- `DELETE /api/storage/upload` (admin only) deletes one image by URL or object
+  key. Only keys under `uploads/` are accepted, and references must belong to
+  the configured project and bucket.
+- Images are validated by magic bytes and by extension before upload; the
+  client-supplied `Content-Type` is never trusted.
+- The application limit is 5 MB (`MAX_UPLOAD_MB=5`), below Supabase Free's
+  per-file limit.
+- Provider errors are logged by exception class only; secrets, URLs and object
+  paths are never written to logs. Upload and delete failures return HTTP 503
+  and never fall back to local disk in production.
 
-Render injects `PORT`; the container entrypoint binds `0.0.0.0:$PORT` with one
-worker. The image installs only `backend/requirements.txt` (no PyTorch).
+## 3. Bucket exposure
 
-### 4. Create the Cloudflare Pages project
+With `SUPABASE_STORAGE_PUBLIC=true` the bucket must allow public read, and
+**anyone who knows or obtains an object URL can view that complaint image
+without authentication**. Object names are random UUIDs, which makes guessing
+impractical, but they are not access-controlled and URLs can be copied, shared,
+indexed, or leaked.
 
-- Repository: the new deployment repository.
-- Framework preset: None.
-- Build command:
-  `SMART_API_BASE_URL=https://<render-service>.onrender.com python3 scripts/generate_frontend_config.py`
-- Output directory: `frontend`.
+This is a demo trade-off, not a privacy guarantee:
 
-The build command bakes the Render origin into
-`frontend/scripts/core/config.js`. No secret is embedded. If the Render URL
-changes, rebuild Pages with the new value.
+- Do not upload identity documents, faces, number plates, addresses, or other
+  sensitive personal data to this public demo.
+- Treat every uploaded complaint photo as public.
+- For stronger privacy, set `SUPABASE_STORAGE_PUBLIC=false` and configure the
+  bucket as private. Signed URLs then expire, and the app must refresh them
+  through `GET /api/storage/url`.
 
-### 5. Create public bucket access
+## 4. Lightweight NLP fallback (no PyTorch on Render)
 
-- Keep the bucket private for writes (the app uploads with its S3 key pair).
-- Enable public read for this demo: a Supabase public bucket or a B2 public
-  bucket, not a custom domain requirement.
-- Set `CLOUD_STORAGE_PUBLIC_BASE_URL` to that public origin, with no trailing
-  slash. Supabase example:
-  `https://<project-ref>.supabase.co/storage/v1/object/public/<bucket>`.
-- Public demo buckets are rate-limited and have no SLA; document that as a demo
-  limitation.
+The default image intentionally excludes the ML stack:
 
-### 6. Verify
+- `backend/requirements.txt` is the core runtime and does **not** install
+  `sentence-transformers`, PyTorch, Transformers, NumPy, or SciPy.
+- `backend/requirements-ai.txt` is optional and is not installed by the
+  `Dockerfile`.
+- `backend/app/modules/ai/local_nlp.py` imports `SentenceTransformer` inside a
+  guarded `try/except`; when absent, `text_similarity()` uses deterministic
+  English/Hindi/romanized token overlap.
+- No other application module imports torch/transformers/sentence-transformers.
+- `GEMINI_API_KEY=""` keeps the AI router on the local fallback; no Gemini
+  network call is made.
+
+This preserves bilingual classification, replies, and duplicate scoring within
+the 512 MB Render Free limit.
+
+## 5. Cloudflare Pages build verification
+
+Exact Pages settings:
+
+| Setting | Value |
+|---|---|
+| Repository | the new private deployment repository |
+| Production branch | `deploy/free-tier-candidate` |
+| Framework preset | None |
+| Root directory | blank / repository root |
+| Build command | `SMART_API_BASE_URL=https://<render-service>.onrender.com python3 scripts/generate_frontend_config.py` |
+| Build output directory | `frontend` |
+
+Why this works:
+
+- Pages runs the build command from the repository root when Root directory is
+  blank; `scripts/generate_frontend_config.py` resolves the repository root via
+  `Path(__file__).resolve().parents[1]`.
+- The script uses only the Python standard library (`argparse`, `json`,
+  `pathlib`, `os`); no `pip install`, framework, or Node build is needed.
+- Cloudflare's current Pages build image defaults to Python 3.13.3, which runs
+  this script. `python3` is available. The script is idempotent: it replaces the
+  single `var configured = ...;` line and can be run twice.
+- The command writes the Render origin into
+  `frontend/scripts/core/config.js`; `frontend/` is then uploaded as static
+  assets. No secret is embedded.
+- A local dry run produced the expected line:
+  `var configured = "https://i-smart-local-agent-api.onrender.com";`
+  and a second run did not duplicate the marker.
+- Pages does not need a live Render service for this build. Create Pages first
+  with the intended Render hostname, then set Render's `ALLOWED_ORIGINS` to the
+  exact Pages origin. If Render's actual hostname differs, rebuild Pages.
+- If the Render URL changes, rebuild Pages with the new value.
+
+The Pages project is static only; it does not run Python at request time and
+does not use Pages Functions.
+
+## 6. Free-tier limits and overage risk
+
+No paid plan or payment method is part of this manifest. If any provider
+demands a card to create a free resource, stop and report rather than entering
+one. These are the limits that matter for this demo; monitor them in each
+dashboard.
+
+| Provider | Free allowance | What happens at/over the limit |
+|---|---|---|
+| Render (Hobby workspace) | 750 Free instance hours/month (workspace-wide); **5 GB outbound bandwidth/month included workspace-wide**, then $0.15/GB; 500 build-pipeline minutes/month workspace-wide, then $5 per 1,000 | **Without a payment method, Render suspends all Free services for the rest of the month when bandwidth is exhausted.** Build-minute exhaustion disables new builds (existing services keep running). Instance-hour exhaustion suspends Free web services until next month. |
+| Render Free web service | 512 MB RAM, 0.1 CPU, one worker; spins down after 15 min idle; ephemeral filesystem | Cold start ~1 minute; local files lost on restart/spin-down. External Neon/Supabase stores are required. Render may also suspend a Free service that initiates unusually high external traffic (database/object-storage/API), so keep demo usage modest. |
+| Neon Free | 100 projects; 1 GB Postgres storage/project (20 GB account total); 100 CU-hours/project/month; 5 GB egress/project/month; scale-to-zero after 5 min; no inactivity pause | Exhausting CU-hours or egress suspends compute until next month; exceeding storage blocks writes. No card; no automatic paid upgrade. |
+| Upstash Redis Free | 1 database; 250 MB data; 10 GB/month bandwidth; 500,000 commands/month | Free plan is capped; expect throttling/errors rather than a paid overage. No card unless upgrading. |
+| Supabase Free | 2 active projects; 1 GB file storage; **5 GB uncached egress and 5 GB cached egress per organization (separate quotas)**; 50 MB max file; 500 MB database (unused); projects pause after 1 week of inactivity | No payment method means no paid overage; expect restrictions/pause. A paused project must be restored manually, and public image URLs stop working while paused. |
+| Cloudflare Pages Free | 500 builds/month; 20,000 files; 1 concurrent build; 25 MiB max asset | Build limit blocks further builds until next month; static delivery is not billed like Render bandwidth. No card. |
+| GitHub Actions (private repo) | 2,000 minutes/month | Manual-dispatch database migration workflow; administrator provisioning is separate; no card. |
+
+### Render bandwidth is the main overage risk
+
+The frontend is served by Cloudflare Pages and complaint images are served by
+Supabase public URLs, so Render bandwidth is mostly API JSON (auth, complaints,
+GIS, chat). That keeps usage well below 5 GB for a small demo. Still:
+
+- Every API response, including health checks and error responses, counts toward
+  Render outbound bandwidth.
+- A traffic spike, large JSON/list responses, or repeated large downloads can
+  exhaust 5 GB.
+- With **no payment method**, the consequence is a free-service suspension, not
+  a charge, but the public demo goes down for the rest of the month.
+- Do not add a payment method to "fix" an overage; that would violate strict ₹0.
+- Monitor Render's **Billing → Monthly Included Usage** and reduce traffic or
+  pause the demo before the limit.
+
+Supabase egress is the second risk. Free includes separate **5 GB uncached** and
+**5 GB cached** egress allowances per organization. Public image delivery can be
+served from Supabase's cache and consume the cached allowance; uncached requests
+consume the other quota. At a 5 MB upload limit, roughly 1,000 full-size uncached
+image views can approach one 5 GB allowance. Keep demo images small, avoid bulk
+downloads, and monitor both quotas.
+
+## Deployment order (future, still gated)
+
+The GitHub Actions database migration workflow exists at
+`.github/workflows/migrate-db.yml` and is manual-dispatch only. It must be
+reviewed and explicitly approved before anyone dispatches it.
+
+> Review the workflow's complete YAML, permissions, secret handling, and commands
+> before dispatching it. The `NEON_DIRECT_URL` secret must be configured.
+
+1. **Use the new private repository** for Render and Pages. Do not push the
+   original repository's `main`.
+2. **Create Neon, then apply the schema with the existing workflow only after it
+   has been reviewed and explicitly approved (preferred).** Store the
+   **direct** Neon URL as the `NEON_DIRECT_URL` GitHub Secret; the workflow
+   exposes it to the job as `SQL_DATABASE_URL` and runs from `backend/`:
+   ```bash
+   python -m app.scripts.migrate_db
+   ```
+   Do not echo the URL. Keep `RUN_DB_MIGRATIONS_ON_STARTUP=false` in Render.
+   Never seed demo data. If a local fallback is unavoidable, read the URL at a
+   hidden prompt so it never enters shell history:
+   ```bash
+   read -rsp 'Direct Neon URL: ' SQL_DATABASE_URL; echo
+   export SQL_DATABASE_URL
+   python -m app.scripts.migrate_db
+   unset SQL_DATABASE_URL
+   ```
+3. **Provision one separate presentation administrator only through an approved
+   one-off process. The migration workflow does not create administrators.**
+   If an admin-provisioning workflow is added later, store a unique one-off
+   password as a GitHub Secret, expose it as `ADMIN_PASSWORD`, and run from
+   `backend/`:
+   ```bash
+   python -m app.scripts.create_admin \
+     --email "$ADMIN_EMAIL" --full-name "$ADMIN_FULL_NAME"
+   ```
+   `ADMIN_EMAIL` and `ADMIN_FULL_NAME` are non-secret repository variables. The
+   CLI accepts required `--email` and `--full-name` (optional `--city`,
+   `--ward`, and `--password-env`), reads `ADMIN_PASSWORD` from the environment
+   or a hidden prompt, rejects passwords shorter than 8 characters, hashes the
+   password before storage, and never accepts the password as a CLI argument.
+   Do not copy the local demo database or temporary admin. For a local fallback,
+   set only the direct URL at a hidden prompt and leave `ADMIN_PASSWORD` unset
+   so the CLI prompts for the password:
+   ```bash
+   read -rsp 'Direct Neon URL: ' SQL_DATABASE_URL; echo
+   export SQL_DATABASE_URL
+   python -m app.scripts.create_admin \
+     --email "<admin-email>" --full-name "<display name>"
+   unset SQL_DATABASE_URL
+   ```
+4. **Create the Upstash Free Redis database.** Create one free database with TLS
+   enabled and copy its `rediss://` connection URL. In Render, enter that URL as
+   `REDIS_URL`; keep `RATE_LIMIT_ENABLED=true` and
+   `RATE_LIMIT_BACKEND=redis`. Use the TLS `rediss://` form, not plaintext
+   `redis://`, and store the URL only in Render's environment.
+5. **Create the Supabase Storage bucket** `complaint-images` (public read when
+   `SUPABASE_STORAGE_PUBLIC=true`), copy the project URL and the server-side
+   service-role key, and keep them only in Render's environment. Treat all
+   images as public unless you configure a private bucket instead.
+6. **Create the Cloudflare Pages project** with Root directory blank, Framework
+   preset None, the build command in section 5, and output directory `frontend`.
+   Choose the intended Render hostname first. The Pages build only writes static
+   configuration and does not call the API, so Pages can be created before Render
+   is live. Record the exact Pages origin.
+7. **Create the Render Free Web Service** from the new repository and branch,
+   using the repository `Dockerfile`, health check `/api/health`, one worker, and
+   the audited environment values. Set `ALLOWED_ORIGINS` to the exact Pages
+   origin from step 6, and enter the Neon, Upstash, and Supabase values. Real
+   secrets are entered only in Render.
+8. **Finalize the URL pair and verify.** If Render assigned a hostname different
+   from the one baked into Pages in step 6, rebuild Pages with the actual Render
+   URL. Confirm Render's `ALLOWED_ORIGINS` is still the exact Pages origin, then
+   run the verification checks. `ALLOWED_ORIGINS` cannot be finalized before the
+   Pages URL exists; if Pages is recreated later, update Render and redeploy.
+
+## External actions still gated
+
+The following remain **not created / not run** and require separate explicit
+approval:
+
+1. Create Neon, Upstash Redis (TLS enabled), Supabase Storage, Cloudflare Pages,
+   and Render resources.
+2. Enter real secrets and the Upstash `rediss://` URL only in provider
+   dashboards; use `REDIS_URL` in Render.
+3. Create/configure Cloudflare Pages first, bake the intended Render URL, and
+   record the exact Pages origin.
+4. Create/configure Render with that exact Pages origin in `ALLOWED_ORIGINS`,
+   plus the Neon, Upstash, and Supabase values. If Render's actual hostname
+   differs from the baked one, rebuild Pages with the actual URL.
+5. Review the existing manually dispatched GitHub Actions migration workflow
+   using the **direct** Neon URL stored as a GitHub Secret, including its
+   complete YAML, permissions, secret handling, and commands. Obtain explicit
+   approval before running it.
+6. Provision a separate presentation administrator through a separate approved
+   one-off process with a unique password stored outside Git; do not copy the
+   local demo DB or temporary admin.
+7. Run public end-to-end tests.
+
+## Verification after deployment (future)
 
 ```bash
 curl -fsS https://<render-service>.onrender.com/api/health
@@ -191,37 +409,32 @@ curl -fsS https://<render-service>.onrender.com/api/health/live
 curl -fsS https://<render-service>.onrender.com/api/health/ready
 ```
 
-`/api/health/ready` must return HTTP 200 with `database=true` and
-`rate_limit=true`. Then exercise the public site:
+Expected response shapes from `backend/app/main.py`:
 
-- register a new citizen;
-- log in and log out;
-- submit a complaint with a photo;
-- confirm the image URL resolves from the public storage base;
-- open tracking/dashboard views;
-- log in as the provisioned admin and update a complaint status;
-- open the GIS/map page;
-- switch English/Hindi and confirm persistence;
-- confirm `/docs`, `/redoc`, and `/openapi.json` return 404;
-- confirm a citizen cannot reach admin endpoints.
+- `/api/health` returns `status`, `version` (`0.4.0`), `environment`,
+  `gemini_configured`, `model`, `mongo_connected`, `complaint_store`,
+  `default_city`, and `municipal_integration`.
+- `/api/health/live` returns `{"status": "ok"}` and performs no dependency
+  checks.
+- `/api/health/ready` returns HTTP 200 only when both `database=true` and
+  `rate_limit=true`; otherwise it returns HTTP 503. Its body contains `status`,
+  `database`, and `rate_limit`.
+- Unprefixed aliases `/health` and `/health/ready` also exist.
 
-## Known free-tier limitations
+Then exercise registration/login, complaint submission with a photo, the
+returned Supabase public URL, tracking/dashboard, admin status update, GIS,
+English/Hindi persistence, `/docs`/`/redoc`/`/openapi.json` returning 404, and
+citizen denial on admin endpoints.
 
-- Render Free sleeps after inactivity; the first request after sleep is slow.
-- One worker is intentional for 512 MB. Do not add PyTorch / Sentence
-  Transformers to the default image.
-- `TRUST_PROXY_HEADERS=false` means rate limits use Render's proxy address, so
-  limits are coarse but not spoofable. Enabling forwarded headers requires
-  Render's actual proxy CIDRs; never use `*`.
-- Neon Free may suspend idle computes. The SQL engine uses `pool_pre_ping=True`
-  to replace stale pooled connections.
-- `r2.dev` is rate-limited and has no SLA, and R2 itself requires a payment
-  method at checkout. Use a card-free provider for a strict ₹0 demo. A custom
-  domain remains the production path for any provider.
-- Backblaze B2 Free has 10 GB storage and egress capped at 3x stored data;
-  Supabase Storage Free has 1 GB and pauses after a week of inactivity.
-- Cloudflare Pages preview deployments have different origins. Add each exact
-  preview origin to `ALLOWED_ORIGINS` if previews need API access.
+## Preserved assets
+
+- The original repository remains preserved locally on `main`; never push or
+  force-push it.
+- The local frontend and backend are **not started or verified by this
+  document**. Start the local servers separately using the project's own
+  local-run instructions when needed. This deployment work does not start,
+  restart, or probe them.
+- The new private repository is used only for this candidate branch.
 
 ## Rollback
 
@@ -236,11 +449,16 @@ curl -fsS https://<render-service>.onrender.com/api/health/ready
 
 - No secret is stored in source, Git, frontend files, Docker images, or logs.
 - Production rejects SQLite, local uploads, demo seeding, startup migrations,
-  wildcard CORS, non-HTTPS origins, and the in-memory rate limiter.
-- Uploads use the S3 API; the browser only receives the public object URL.
+  non-HTTPS CORS origins (including bare `*`), and the in-memory rate limiter.
+  The validator only checks the HTTPS prefix; it does not reject `https://*`, so
+  use an explicit origin list.
+- Uploads use the Supabase Storage REST API; the browser receives a public or
+  signed object URL, never the service-role key.
 - The backend normalizes Neon `sslmode` to asyncpg's `ssl` argument and drops
   the unsupported `channel_binding` parameter.
-- Uploads to R2 or a custom S3-compatible endpoint request checksums only when
-  required and use path-style bucket addressing, because some providers do not
-  implement botocore's default full-object CRC-32 `PutObject` checksum. AWS S3
-  keeps the SDK defaults.
+- The service-role key bypasses Row Level Security for storage operations, so it
+  must stay in Render's environment only.
+- A Supabase public bucket bypasses read access control for object URLs; see
+  section 3.
+- With no payment method, Render bandwidth/build overages suspend services or
+  builds instead of creating a charge; do not add a card to avoid that.
