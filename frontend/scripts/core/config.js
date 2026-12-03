@@ -13,7 +13,7 @@
 (function (global) {
   "use strict";
 
-  var configured = ""; // GENERATED from SMART_API_BASE_URL
+  var configured = "https://smart-local-agent-api.onrender.com"; // GENERATED from SMART_API_BASE_URL
   var meta = document.querySelector('meta[name="smart-api-base-url"]');
   var fromMeta = meta ? (meta.getAttribute("content") || "").trim() : "";
   var raw = fromMeta || configured;
